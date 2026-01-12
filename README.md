@@ -1,6 +1,6 @@
 # CASPER: Context-Aware Structural Prior Enhanced Resolution
 
-A deep learning framework for high-resolution weather forecasting through WRF model downscaling using U-Net architecture with Multivariate Bias Correction (MBC).
+A deep learning framework for high-resolution weather downscaling through WRF model downscaling using U-Net architecture with Multivariate Bias Correction (MBC).
 
 ## Overview
 

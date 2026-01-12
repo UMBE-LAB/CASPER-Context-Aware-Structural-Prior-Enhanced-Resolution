@@ -30,7 +30,7 @@ CASPER provides state-of-the-art spatial downscaling of Weather Research and For
 
 1. Clone the repository:
 ```bash
-git clone  https://github.com/UMBE-LAB/WRF-Downscaling.git
+git clone https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution
 cd CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution
 ```
 

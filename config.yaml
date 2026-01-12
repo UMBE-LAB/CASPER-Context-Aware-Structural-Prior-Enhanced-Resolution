@@ -1,0 +1,131 @@
+# CASPER: Context-Aware Structural Prior Enhanced Resolution
+# WRF Downscaling Configuration
+
+model:
+  architecture:
+    base_channels: 256
+    channel_multipliers: [1, 2, 3, 4, 5, 6]
+    attention_heads: 8
+    attention_layers: [2, 3, 4, 5]
+    dropout_rate: 0.1
+
+  use_static_features: true
+  use_gradient_checkpointing: false
+
+  loss:
+    mse_weight: 0.5
+    mse_type: 'l1'
+    gradient_enabled: true
+    gradient_weight: 2.0
+    multiscale_enabled: true
+    multiscale_weight: 0.5
+    patch_enabled: true
+    patch_weight: 0.1
+    mbc_enabled: true
+    mbc_weight: 0.1
+    mbc_spatial_samples: 1200
+
+training:
+  num_epochs: 100
+  batch_size: 4
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+
+  scheduler:
+    type: 'cosine'
+    warmup_epochs: 5
+    min_lr: 1.0e-06
+
+  validation:
+    frequency: 1
+    patience: 15
+    min_delta: 0.0001
+
+  checkpoint:
+    save_every: 5
+    save_best: true
+    path: 'checkpoints/'
+
+  optimization:
+    mixed_precision: false
+    compile_model: false
+    num_workers: 2
+    pin_memory: true
+    prefetch_factor: 2
+    persistent_workers: true
+    data_loading_strategy: 'simple'
+
+  gradient_accumulation_steps: 2
+  gradient_clip_norm: 1.0
+
+data:
+  paths:
+    processed: 'processed_data/'
+    geo_em: 'data/raw/geo_em/geo_em.d03.nc'
+
+    training:
+      met_em: 'data/raw/met_em_training'
+      wrf_output: 'data/raw/wrf_output_training'
+
+    test_typical:
+      met_em: 'data/raw/met_em_test_typical'
+      wrf_output: 'data/raw/wrf_output_test_typical'
+
+    test_extreme:
+      met_em: 'data/raw/met_em_test_extreme'
+      wrf_output: 'data/raw/wrf_output_test_extreme'
+
+  variables:
+    input:
+      - {name: 'U', is_3d: true}
+      - {name: 'V', is_3d: true}
+      - {name: 'T', is_3d: true}
+      - {name: 'RH', is_3d: true}
+      - {name: 'P', is_3d: true}
+      - {name: 'PSFC', is_3d: false}
+      - {name: 'static_LU_INDEX', is_3d: false}
+      - {name: 'static_HGT_M', is_3d: false}
+
+    output:
+      - {name: 'T', is_3d: true}
+      - {name: 'U', is_3d: true}
+      - {name: 'V', is_3d: true}
+      - {name: 'RH', is_3d: true}
+      - {name: 'T2', is_3d: false}
+      - {name: 'TSK', is_3d: false}
+
+  levels: 10
+
+  buffer:
+    max_ram_usage_gb: 80
+    min_buffer_samples: 50
+    prefetch_threads: 4
+
+  validation:
+    bounds:
+      T: [200, 500]
+      U: [-100, 100]
+      V: [-100, 100]
+      RH: [0, 100]
+      P: [0, 200000]
+      PSFC: [50000, 110000]
+      T2: [200, 500]
+      TSK: [200, 500]
+
+preprocessing:
+  sequence_length: 1
+  parallel_workers: 12
+  inference_mode: false
+
+  time_handling:
+    max_time_gap: '3H'
+    check_continuity: true
+    skip_gaps: true
+
+logging:
+  use_wandb: false
+  project_name: 'casper_wrf_downscaling'
+  log_frequency: 50
+  log_level: 'INFO'
+  monitor_performance: true
+  performance_log_frequency: 20

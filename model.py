@@ -1,4 +1,5 @@
-"""WRF U-Net Model Architecture with Adaptive Input Channels"""
+#!/usr/bin/env python
+"""WRF U-Net Model Architecture with Adaptive Input Channels and Numerical Stability"""
 
 import torch
 import torch.nn as nn
@@ -197,8 +198,8 @@ class WRFUNet(nn.Module):
         input_vars = self.config['data']['variables']['input']
         output_vars = self.config['data']['variables']['output']
         
-        # Get the number of levels from config
-        num_levels = self.config['data'].get('levels', 10) 
+        # Get the number of levels from config (10 for new preprocessing, 39 for old)
+        num_levels = self.config['data'].get('levels', 39)  # Default to 39 for backward compatibility
         
         # Handle static features flag
         use_static = self.config['model'].get('use_static_features', True)
@@ -207,10 +208,10 @@ class WRFUNet(nn.Module):
         dynamic_input_vars = [v for v in input_vars if not v['name'].startswith('static_')]
         static_input_vars = [v for v in input_vars if v['name'].startswith('static_')]
         
-        # Calculate dynamic channels
+        # Calculate dynamic channels (always included)
         dynamic_channels = sum(num_levels if v.get('is_3d', True) else 1 for v in dynamic_input_vars)
         
-        # Calculate static channels
+        # Calculate static channels (conditionally included)
         static_channels = sum(num_levels if v.get('is_3d', True) else 1 for v in static_input_vars)
         
         # Total input channels depends on use_static_features flag
@@ -221,7 +222,7 @@ class WRFUNet(nn.Module):
             self.input_channels = dynamic_channels
             logger.info(f"Excluding static features: {static_channels} static channels excluded")
         
-        # Output channels
+        # Output channels - MUST use the same num_levels from config
         self.output_channels = sum(num_levels if v.get('is_3d', True) else 1 for v in output_vars)
         
         logger.info(f"Model channel calculation:")
@@ -242,7 +243,7 @@ class WRFUNet(nn.Module):
             # Look for processed data path
             processed_path = Path(self.config['data']['paths']['processed'])
             
-            # Find a sample file to check dimensions
+            # Try to find a sample file to check dimensions
             for split in ['training_preprocessed', 'test_typical_preprocessed', 'test_extreme_preprocessed']:
                 split_path = processed_path / split
                 if split_path.exists():
@@ -254,7 +255,7 @@ class WRFUNet(nn.Module):
                             file_channels = input_shape[0]  # First dimension is channels
                             logger.info(f"Detected input shape from {sample_files[0].name}: {input_shape}")
                             
-                            # Adjust for static feature exclusion
+                            # CRITICAL FIX: Adjust for static feature exclusion
                             if not use_static:
                                 # Files have 53 channels (51 dynamic + 2 static)
                                 # When use_static=False, we only use 51
@@ -262,7 +263,8 @@ class WRFUNet(nn.Module):
                                     actual_channels = 51  # Exclude 2 static channels
                                     logger.info(f"Excluding static features: using {actual_channels} channels instead of {file_channels}")
                                 else:
-                                    # Last 2 channels are static
+                                    # Try to determine dynamic channels
+                                    # Assume last 2 channels are static for 10-level data
                                     actual_channels = file_channels - 2
                                     logger.info(f"Excluding 2 static channels: using {actual_channels} of {file_channels}")
                             else:
@@ -271,14 +273,14 @@ class WRFUNet(nn.Module):
                             
                             return actual_channels
                 
-            # Check for var_info.json
+            # Also check for var_info.json
             for split in ['training_preprocessed', 'test_typical_preprocessed', 'test_extreme_preprocessed']:
                 var_info_path = processed_path / split / 'var_info.json'
                 if var_info_path.exists():
                     with open(var_info_path, 'r') as f:
                         var_info = json.load(f)
                         if 'input' in var_info:
-                            # Calculate channels from variable list
+                            # Calculate channels from actual variable list
                             dynamic_channels = 0
                             static_channels = 0
                             
@@ -313,6 +315,8 @@ class WRFUNet(nn.Module):
         # Check input channels on first forward pass
         if x.shape[1] != self.input_channels:
             logger.warning(f"Input has {x.shape[1]} channels but model expects {self.input_channels}")
+            # DON'T update the expected channels - this was causing the issue
+            # self.input_channels = x.shape[1]  # REMOVE THIS LINE
         
         # Add positional encoding
         x = self.pos_encoder(x)
@@ -354,7 +358,7 @@ class WRFUNet(nn.Module):
     def compute_loss(self, pred, target):
         """
         Compute combined loss with multiple components for better spatial agreement.
-
+        With enhanced numerical stability.
         """
         loss_dict = {}
         loss_config = self.config['model']['loss']
@@ -389,7 +393,7 @@ class WRFUNet(nn.Module):
         loss_dict['mse'] = mse_loss
         total_loss = mse_weight * mse_loss
         
-        # Gradient loss (preserve spatial gradients)
+        # Gradient loss (preserve spatial gradients) with NaN protection
         if self.gradient_loss is not None:
             try:
                 gradient_loss = self.gradient_loss(pred, target)
@@ -406,7 +410,7 @@ class WRFUNet(nn.Module):
         else:
             loss_dict['gradient'] = torch.tensor(0.0, device=pred.device)
         
-        # Multi-scale structural loss
+        # Multi-scale structural loss with NaN protection
         if self.multiscale_loss is not None:
             try:
                 multiscale_loss = self.multiscale_loss(pred, target)
@@ -423,7 +427,7 @@ class WRFUNet(nn.Module):
         else:
             loss_dict['multiscale'] = torch.tensor(0.0, device=pred.device)
         
-        # Local patch loss
+        # Local patch loss with NaN protection
         if self.patch_loss is not None:
             try:
                 patch_loss = self.patch_loss(pred, target)
@@ -440,7 +444,7 @@ class WRFUNet(nn.Module):
         else:
             loss_dict['patch'] = torch.tensor(0.0, device=pred.device)
         
-        # MBC loss (correlation structure)
+        # MBC loss (correlation structure) with NaN protection
         if self.mbc_loss is not None:
             try:
                 mbc_loss = self.mbc_loss(pred, target)
@@ -468,13 +472,14 @@ class WRFUNet(nn.Module):
 
 class MBCLoss(nn.Module):
     """
-    MBC Loss with Energy Distance + Quantile Mapping
+    MBC Loss with Energy Distance + KL Divergence + Quantile Mapping
     
     Based on: Cannon, A.J. (2018). Multivariate quantile mapping bias correction
     
     For each atmospheric pressure level:
-      1. Energy Distance: Measures multivariate distributional discrepancy
-      2. Quantile Mapping Distance: Measures how well predictions map to target quantiles
+      1. Energy Distance: Measures multivariate distributional discrepancy (Eq. 4 in paper)
+      2. KL Divergence: Measures marginal distribution matching per variable
+      3. Quantile Mapping Distance: Measures how well predictions map to target quantiles
     """
     def __init__(self, config):
         super().__init__()
@@ -482,9 +487,12 @@ class MBCLoss(nn.Module):
         self.eps = 1e-8
         
         # Weights for three metrics
-        self.weight_energy = config['model']['loss'].get('mbc_weight_energy', 0.5)
-        self.weight_qmap = config['model']['loss'].get('mbc_weight_qmap', 0.5)
+        self.weight_energy = config['model']['loss'].get('mbc_weight_energy', 0.33)
+        self.weight_kl = config['model']['loss'].get('mbc_weight_kl', 0.33)
+        self.weight_qmap = config['model']['loss'].get('mbc_weight_qmap', 0.34)
         
+        # For KL divergence histogram estimation
+        self.num_bins = 50
         
         # For quantile mapping
         self.n_quantiles = config['model']['loss'].get('mbc_n_quantiles', 99)
@@ -502,10 +510,10 @@ class MBCLoss(nn.Module):
         
         logger.info("="*60)
         logger.info("MBC Loss with Quantile Mapping initialized")
-        logger.info(f"  Metrics: Energy Distance ({self.weight_energy:.2f}) + Quantile Mapping ({self.weight_qmap:.2f})")
+        logger.info(f"  Metrics: Energy Distance ({self.weight_energy:.2f}) + KL Divergence ({self.weight_kl:.2f}) + Quantile Mapping ({self.weight_qmap:.2f})")
         logger.info(f"  Levels: {self.num_levels}")
         logger.info(f"  3D variables: {self.num_3d_variables}, 2D variables: {self.num_2d_variables}")
-        logger.info(f"  Spatial samples: {self.spatial_samples}, Quantiles: {self.n_quantiles}")
+        logger.info(f"  Spatial samples: {self.spatial_samples}, KL bins: {self.num_bins}, Quantiles: {self.n_quantiles}")
         logger.info("="*60)
     
     def forward(self, pred, target):
@@ -551,6 +559,9 @@ class MBCLoss(nn.Module):
                 # Energy Distance for this level (multivariate)
                 energy_loss = self._energy_distance(pred_level, target_level)
                 
+                # KL Divergence for this level (per variable)
+                kl_loss = self._kl_divergence(pred_level, target_level)
+                
                 # Quantile Mapping Distance for this level
                 qmap_loss = self._quantile_mapping_loss(pred_level, target_level)
                 
@@ -561,6 +572,10 @@ class MBCLoss(nn.Module):
                 if energy_loss is not None:
                     level_loss += self.weight_energy * energy_loss
                     total_weight += self.weight_energy
+                
+                if kl_loss is not None:
+                    level_loss += self.weight_kl * kl_loss
+                    total_weight += self.weight_kl
                 
                 if qmap_loss is not None:
                     level_loss += self.weight_qmap * qmap_loss
@@ -588,8 +603,10 @@ class MBCLoss(nn.Module):
     
     def _energy_distance(self, pred, target):
         """
-        Compute Energy Distance 
-
+        Compute Energy Distance (Eq. 4 from Cannon 2018)
+        
+        D²(F,G) = 2E‖x−y‖ − E‖x−x'‖ − E‖y−y'‖
+        
         Args:
             pred: [batch, num_variables, height, width]
             target: [batch, num_variables, height, width]
@@ -619,18 +636,18 @@ class MBCLoss(nn.Module):
                 target_flat = target_flat[indices]
                 num_samples = max_samples
             
-            # Term 1: Cross distances
+            # Term 1: Cross distances E‖x−y‖
             # Compute pairwise distances between pred and target
             diff_cross = pred_flat.unsqueeze(1) - target_flat.unsqueeze(0)  # [n, n, vars]
             dist_cross = torch.sqrt((diff_cross ** 2).sum(dim=2) + self.eps)  # [n, n]
             cross_term = 2.0 * dist_cross.mean()
             
-            # Term 2: Pred self-distances
+            # Term 2: Pred self-distances E‖x−x'‖
             diff_pred = pred_flat.unsqueeze(1) - pred_flat.unsqueeze(0)
             dist_pred = torch.sqrt((diff_pred ** 2).sum(dim=2) + self.eps)
             pred_term = dist_pred.mean()
             
-            # Term 3: Target self-distances
+            # Term 3: Target self-distances E‖y−y'‖
             diff_target = target_flat.unsqueeze(1) - target_flat.unsqueeze(0)
             dist_target = torch.sqrt((diff_target ** 2).sum(dim=2) + self.eps)
             target_term = dist_target.mean()
@@ -653,6 +670,80 @@ class MBCLoss(nn.Module):
             return None
         except Exception as e:
             logger.warning(f"Energy distance error: {str(e)}")
+            return None
+    
+    def _kl_divergence(self, pred, target):
+        """
+        Compute KL Divergence per variable using histogram estimation
+        
+        KL(P||Q) = Σ P(i)·log(P(i)/Q(i))
+        
+        For continuous distributions, we estimate P and Q using histograms
+        Average across all variables at this level
+        
+        Args:
+            pred: [batch, num_variables, height, width]
+            target: [batch, num_variables, height, width]
+        
+        Returns:
+            kl_div: scalar tensor or None if failed
+        """
+        try:
+            batch_size, num_vars, height, width = pred.shape
+            
+            total_kl = 0.0
+            valid_vars = 0
+            
+            for var_idx in range(num_vars):
+                # Get this variable's data
+                pred_var = pred[:, var_idx, :, :].reshape(-1)  # Flatten
+                target_var = target[:, var_idx, :, :].reshape(-1)
+                
+                # Skip if insufficient variation
+                if pred_var.std() < self.eps or target_var.std() < self.eps:
+                    continue
+                
+                # Compute histogram bounds (shared range)
+                min_val = torch.min(pred_var.min(), target_var.min())
+                max_val = torch.max(pred_var.max(), target_var.max())
+                
+                # Small buffer to ensure all values are within range
+                range_buffer = (max_val - min_val) * 0.01
+                min_val = min_val - range_buffer
+                max_val = max_val + range_buffer
+                
+                # Compute histograms
+                pred_hist = torch.histc(pred_var, bins=self.num_bins, min=min_val.item(), max=max_val.item())
+                target_hist = torch.histc(target_var, bins=self.num_bins, min=min_val.item(), max=max_val.item())
+                
+                # Normalize to probability distributions
+                pred_prob = pred_hist / (pred_hist.sum() + self.eps)
+                target_prob = target_hist / (target_hist.sum() + self.eps)
+                
+                # Add small epsilon to avoid log(0)
+                pred_prob = pred_prob + self.eps
+                target_prob = target_prob + self.eps
+                
+                # Renormalize after adding epsilon
+                pred_prob = pred_prob / pred_prob.sum()
+                target_prob = target_prob / target_prob.sum()
+                
+                # Compute KL divergence: KL(target||pred)
+                # We want pred to match target, so we compute KL(target||pred)
+                kl = (target_prob * torch.log(target_prob / pred_prob)).sum()
+                
+                # Validate
+                if not torch.isnan(kl) and not torch.isinf(kl) and kl >= 0:
+                    total_kl = total_kl + kl
+                    valid_vars += 1
+            
+            if valid_vars > 0:
+                return total_kl / valid_vars
+            else:
+                return None
+                
+        except Exception as e:
+            logger.warning(f"KL divergence error: {str(e)}")
             return None
     
     def _quantile_mapping_loss(self, pred, target):
@@ -721,10 +812,11 @@ class MBCLoss(nn.Module):
             logger.warning(f"Quantile mapping loss error: {str(e)}")
             return None
 
+
 class SpatialGradientLoss(nn.Module):
     """
     Compute loss on spatial gradients to preserve sharp features and boundaries.
-    
+    Memory-efficient version that processes channels in chunks.
     """
     def __init__(self, config):
         super().__init__()
@@ -759,25 +851,32 @@ class SpatialGradientLoss(nn.Module):
             end_idx = min(start_idx + self.chunk_size, c)
             x_chunk = x[:, start_idx:end_idx]
             
+            # Reshape chunk for convolution
             chunk_b, chunk_c, chunk_h, chunk_w = x_chunk.shape
             x_reshaped = x_chunk.reshape(chunk_b * chunk_c, 1, chunk_h, chunk_w)
             
+            # Compute gradients with padding to maintain size
             grad_x = F.conv2d(x_reshaped, self.sobel_x, padding=1)
             grad_y = F.conv2d(x_reshaped, self.sobel_y, padding=1)
             
+            # Reshape back
             grad_x = grad_x.view(chunk_b, chunk_c, chunk_h, chunk_w)
             grad_y = grad_y.view(chunk_b, chunk_c, chunk_h, chunk_w)
             
+            # Compute gradient magnitude with numerical stability
             grad_mag = torch.sqrt(grad_x**2 + grad_y**2 + self.eps)
             
+            # Clamp gradient magnitude to prevent extreme values
             grad_mag = torch.clamp(grad_mag, 0, 10)
             
             grad_x_list.append(grad_x)
             grad_y_list.append(grad_y)
             grad_mag_list.append(grad_mag)
             
+            # Clear intermediate results to save memory
             del x_reshaped
         
+        # Concatenate all chunks
         grad_x = torch.cat(grad_x_list, dim=1)
         grad_y = torch.cat(grad_y_list, dim=1)
         grad_mag = torch.cat(grad_mag_list, dim=1)
@@ -790,14 +889,17 @@ class SpatialGradientLoss(nn.Module):
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
             
+            # Compute gradients for predictions and targets in chunks
             pred_gx, pred_gy, pred_mag = self.compute_gradients_chunked(pred)
             target_gx, target_gy, target_mag = self.compute_gradients_chunked(target)
             
+            # Check for NaN
             if (torch.isnan(pred_gx).any() or torch.isnan(target_gx).any() or
                 torch.isnan(pred_gy).any() or torch.isnan(target_gy).any()):
                 logger.warning("NaN detected in gradient computation")
                 return torch.tensor(0.0, device=pred.device)
             
+            # Loss on gradient components (preserves directional information)
             # Use Huber loss for robustness against outliers
             loss_gx = F.smooth_l1_loss(pred_gx, target_gx)
             loss_gy = F.smooth_l1_loss(pred_gy, target_gy)
@@ -807,9 +909,11 @@ class SpatialGradientLoss(nn.Module):
             
             total_loss = (loss_gx + loss_gy + loss_mag) / 3.0
             
+            # Clean up intermediate tensors
             del pred_gx, pred_gy, pred_mag
             del target_gx, target_gy, target_mag
             
+            # Final NaN check
             if torch.isnan(total_loss):
                 return torch.tensor(0.0, device=pred.device)
             
@@ -827,44 +931,101 @@ class SpatialGradientLoss(nn.Module):
 
 class MultiScaleStructuralLoss(nn.Module):
     """
-    Compare structures at multiple scales 
+    Compare structures at multiple scales using SSIM with numerical stability.
     """
     def __init__(self, config):
         super().__init__()
         self.weight = config['model']['loss'].get('multiscale_weight', 0.1)
         self.scales = [1, 2, 4, 8]  # Compare at original, 1/2, 1/4, 1/8 resolution
         self.scale_weights = [0.4, 0.3, 0.2, 0.1]  # Weight each scale's contribution
-    
+
+        # SSIM parameters
+        self.window_size = 11
+        self.C1 = 0.01 ** 2  # Constant for stability (k1=0.01, L=1 for normalized data)
+        self.C2 = 0.03 ** 2  # Constant for stability (k2=0.03, L=1 for normalized data)
+
+        # Create Gaussian window
+        self.register_buffer('window', self._create_window(self.window_size))
+
+    def _create_window(self, window_size, sigma=1.5):
+        """Create a 2D Gaussian window for SSIM computation"""
+        gauss = torch.tensor([
+            math.exp(-(x - window_size // 2) ** 2 / (2 * sigma ** 2))
+            for x in range(window_size)
+        ])
+        gauss = gauss / gauss.sum()
+        window_2d = gauss.unsqueeze(1) @ gauss.unsqueeze(0)
+        return window_2d.unsqueeze(0).unsqueeze(0)
+
+    def _ssim(self, pred, target):
+        """
+        Compute SSIM between pred and target
+
+        SSIM(x, y) = (2*mu_x*mu_y + C1) * (2*sigma_xy + C2) /
+                     ((mu_x^2 + mu_y^2 + C1) * (sigma_x^2 + sigma_y^2 + C2))
+
+        Returns 1 - SSIM as loss (since SSIM=1 means perfect similarity)
+        """
+        b, c, h, w = pred.shape
+
+        # Expand window to match number of channels
+        window = self.window.expand(c, 1, self.window_size, self.window_size)
+
+        # Compute local means
+        mu_pred = F.conv2d(pred, window, padding=self.window_size // 2, groups=c)
+        mu_target = F.conv2d(target, window, padding=self.window_size // 2, groups=c)
+
+        mu_pred_sq = mu_pred ** 2
+        mu_target_sq = mu_target ** 2
+        mu_pred_target = mu_pred * mu_target
+
+        # Compute local variances and covariance
+        sigma_pred_sq = F.conv2d(pred ** 2, window, padding=self.window_size // 2, groups=c) - mu_pred_sq
+        sigma_target_sq = F.conv2d(target ** 2, window, padding=self.window_size // 2, groups=c) - mu_target_sq
+        sigma_pred_target = F.conv2d(pred * target, window, padding=self.window_size // 2, groups=c) - mu_pred_target
+
+        # SSIM formula
+        numerator = (2 * mu_pred_target + self.C1) * (2 * sigma_pred_target + self.C2)
+        denominator = (mu_pred_sq + mu_target_sq + self.C1) * (sigma_pred_sq + sigma_target_sq + self.C2)
+
+        ssim_map = numerator / (denominator + 1e-8)
+
+        # Return 1 - mean(SSIM) as loss
+        return 1 - ssim_map.mean()
+
     def forward(self, pred, target):
         total_loss = 0
-        
+
+        # Clamp inputs to prevent extreme values
         pred = torch.clamp(pred, -100, 100)
         target = torch.clamp(target, -100, 100)
-        
+
         for scale, weight in zip(self.scales, self.scale_weights):
             try:
                 if scale == 1:
                     # Original resolution
-                    scale_loss = F.smooth_l1_loss(pred, target)
+                    scale_loss = self._ssim(pred, target)
                 else:
                     # Downsample both pred and target
                     pred_scaled = F.avg_pool2d(pred, kernel_size=scale, stride=scale)
                     target_scaled = F.avg_pool2d(target, kernel_size=scale, stride=scale)
-                    scale_loss = F.smooth_l1_loss(pred_scaled, target_scaled)
-                
+                    scale_loss = self._ssim(pred_scaled, target_scaled)
+
+                # Check for NaN
                 if torch.isnan(scale_loss):
-                    logger.warning(f"NaN in multiscale loss at scale {scale}")
+                    logger.warning(f"NaN in multiscale SSIM loss at scale {scale}")
                     scale_loss = torch.tensor(0.0, device=pred.device)
-                
+
                 total_loss += weight * scale_loss
-                
+
             except Exception as e:
-                logger.error(f"Error in multiscale loss at scale {scale}: {e}")
+                logger.error(f"Error in multiscale SSIM loss at scale {scale}: {e}")
                 continue
-        
+
+        # Final NaN check
         if torch.isnan(total_loss):
             return torch.tensor(0.0, device=pred.device)
-        
+
         return total_loss
 
 
@@ -885,7 +1046,7 @@ class LocalPatchLoss(nn.Module):
         patches = []
         
         for _ in range(num_patches):
-            # Random position
+            # Random position (ensure we stay within bounds)
             max_h = max(0, h - self.patch_size)
             max_w = max(0, w - self.patch_size)
             
@@ -899,6 +1060,7 @@ class LocalPatchLoss(nn.Module):
             # Extract patch
             patch = x[:, :, h_start:h_start+self.patch_size, w_start:w_start+self.patch_size]
             
+            # Ensure patch has the right size (padding if necessary)
             if patch.shape[2] < self.patch_size or patch.shape[3] < self.patch_size:
                 pad_h = max(0, self.patch_size - patch.shape[2])
                 pad_w = max(0, self.patch_size - patch.shape[3])
@@ -909,14 +1071,18 @@ class LocalPatchLoss(nn.Module):
         return torch.stack(patches, dim=1)  # (batch, num_patches, channels, patch_h, patch_w)
     
     def forward(self, pred, target):
+        # Clamp inputs to prevent extreme values
         pred = torch.clamp(pred, -100, 100)
         target = torch.clamp(target, -100, 100)
         
+        # Check if input is large enough for patches
         b, c, h, w = pred.shape
         if h < self.patch_size or w < self.patch_size:
+            # If too small for patches, just use global correlation
             pred_flat = pred.reshape(b, -1)
             target_flat = target.reshape(b, -1)
             
+            # Normalize with numerical stability
             pred_norm = pred_flat / (torch.norm(pred_flat, dim=1, keepdim=True) + self.eps)
             target_norm = target_flat / (torch.norm(target_flat, dim=1, keepdim=True) + self.eps)
             
@@ -925,27 +1091,34 @@ class LocalPatchLoss(nn.Module):
             
             loss = (1 - correlation).mean()
             
+            # NaN check
             if torch.isnan(loss):
                 return torch.tensor(0.0, device=pred.device)
             
             return loss
         
         try:
+            # Extract patches
             pred_patches = self.extract_patches(pred, self.num_patches)
             target_patches = self.extract_patches(target, self.num_patches)
             
+            # Flatten patches for correlation computation
             b, n, c, ph, pw = pred_patches.shape
             pred_flat = pred_patches.reshape(b, n, -1)
             target_flat = target_patches.reshape(b, n, -1)
             
+            # Normalize patches with numerical stability
             pred_norm = pred_flat / (torch.norm(pred_flat, dim=2, keepdim=True) + self.eps)
             target_norm = target_flat / (torch.norm(target_flat, dim=2, keepdim=True) + self.eps)
             
+            # Compute correlation for each patch
             correlation = (pred_norm * target_norm).sum(dim=2)  # (batch, num_patches)
             correlation = torch.clamp(correlation, -1.0, 1.0)  # Ensure valid range
             
+            # Loss is 1 - correlation (we want high correlation)
             loss = (1 - correlation).mean()
             
+            # NaN check
             if torch.isnan(loss):
                 return torch.tensor(0.0, device=pred.device)
             
@@ -976,6 +1149,7 @@ def create_adaptive_model(config, sample_data_path=None):
                 logger.info(f"  Output channels: {actual_output_channels}")
                 
                 # Calculate expected channels based on config
+                # For 10 levels: 5 3D vars * 10 + 1 PSFC = 51 dynamic, 2 static
                 dynamic_channels = 51  
                 static_channels = 2
                 
@@ -985,17 +1159,19 @@ def create_adaptive_model(config, sample_data_path=None):
                     model_input_channels = actual_total_input_channels
                     logger.info(f"Using ALL channels (dynamic + static): {model_input_channels}")
                 else:
-                    # Use only dynamic channels
-                    model_input_channels = dynamic_channels  
+                    # Use only dynamic channels - THIS IS THE KEY FIX
+                    model_input_channels = dynamic_channels  # Should be 51, not 53
                     logger.info(f"Using ONLY dynamic channels: {model_input_channels}")
                     logger.info(f"Excluding {static_channels} static channels")
                 
+                # Create config that matches what we'll actually feed to the model
                 temp_config = config.copy()
                 
+                # Override the input variable list to match the actual channel count
                 fake_input_vars = []
-                remaining = model_input_channels 
+                remaining = model_input_channels  # Use model_input_channels, not actual_total_input_channels
                 
-                # Add 3D variables
+                # Add 3D variables (10 channels each for 10-level data)
                 var_idx = 0
                 while remaining >= num_levels:
                     fake_input_vars.append({
@@ -1005,7 +1181,7 @@ def create_adaptive_model(config, sample_data_path=None):
                     remaining -= num_levels
                     var_idx += 1
                 
-                # Add 2D variables
+                # Add 2D variables (1 channel each)
                 while remaining > 0:
                     fake_input_vars.append({
                         'name': f'auto_var2d_{var_idx}',

@@ -1,0 +1,55 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "CASPER: Context-Aware Structural Prior Enhanced Resolution"
+repository-code: "https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution"
+license: Apache-2.0
+authors:
+  - family-names: Marey
+    given-names: Ahmed
+  - family-names: Lu
+    given-names: Henry
+  - family-names: Gaur
+    given-names: Abhishek
+  - family-names: Goubran
+    given-names: Sherif
+  - family-names: Aloui
+    given-names: Malek
+  - family-names: Potsis
+    given-names: Theodore
+  - family-names: Rolnick
+    given-names: David
+  - family-names: Hernandez-Garcia
+    given-names: Alex
+  - family-names: Wang
+    given-names: Liangzhu Leon
+preferred-citation:
+  type: article
+  title: "Less is more: error-distance scaling relation for data-efficient kilometer-scale downscaling of extreme heat"
+  authors:
+    - family-names: Marey
+      given-names: Ahmed
+    - family-names: Lu
+      given-names: Henry
+    - family-names: Gaur
+      given-names: Abhishek
+    - family-names: Goubran
+      given-names: Sherif
+    - family-names: Aloui
+      given-names: Malek
+    - family-names: Potsis
+      given-names: Theodore
+    - family-names: Rolnick
+      given-names: David
+    - family-names: Hernandez-Garcia
+      given-names: Alex
+    - family-names: Wang
+      given-names: Liangzhu Leon
+  year: 2026
+  month: 9
+  journal: "arXiv preprint"
+  identifiers:
+    - type: other
+      value: "arXiv:2609.40140"
+    - type: doi
+      value: "10.48550/arXiv.2609.40140"
+  url: "https://arxiv.org/abs/2609.40140"

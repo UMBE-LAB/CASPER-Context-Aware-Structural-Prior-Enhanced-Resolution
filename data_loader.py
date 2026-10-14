@@ -133,9 +133,12 @@ class OptimizedWRFDataset(Dataset):
         
         logger.info(f"System RAM: {total_ram_gb:.1f} GB total, {available_ram_gb:.1f} GB available")
         
-        # Calculate optimal cache size
+        # Calculate optimal cache size.
+        # Hard cap via env CASPER_MAX_CACHE_GB so concurrent trainings don't over-commit RAM
+        # (default 150 preserves old behavior; run_queue.sh sets a safe per-run value).
+        cache_cap_gb = float(os.environ.get("CASPER_MAX_CACHE_GB", "150"))
         if self.split == 'training':
-            target_ram_gb = min(available_ram_gb * 0.7, 150.0)  # Cap at 150GB
+            target_ram_gb = min(available_ram_gb * 0.5, cache_cap_gb)
         else:
             # For validation/test, use less RAM
             target_ram_gb = min(available_ram_gb * 0.2, 20.0)

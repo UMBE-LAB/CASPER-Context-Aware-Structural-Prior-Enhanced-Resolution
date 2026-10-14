@@ -480,7 +480,7 @@ class MBCLoss(nn.Module):
         logger.info(f"  Metrics: Energy Distance ({self.weight_energy:.2f}) + Quantile Mapping ({self.weight_qmap:.2f})")
         logger.info(f"  Levels: {self.num_levels}")
         logger.info(f"  3D variables: {self.num_3d_variables}, 2D variables: {self.num_2d_variables}")
-        logger.info(f"  Spatial samples: {self.spatial_samples}, KL bins: {self.num_bins}, Quantiles: {self.n_quantiles}")
+        logger.info(f"  Spatial samples: {self.spatial_samples}, Quantiles: {self.n_quantiles}")
         logger.info("="*60)
     
     def forward(self, pred, target):

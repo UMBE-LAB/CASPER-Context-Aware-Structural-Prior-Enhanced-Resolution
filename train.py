@@ -580,7 +580,17 @@ class Trainer:
                         log_dict[f'val/{key}'] = val_metrics[key]
                 
                 wandb.log(log_dict)
-            
+
+            # Persist per-epoch history for loss curves / overfitting figure (always, regardless of wandb)
+            hist_path = self.checkpoint_dir / 'history.csv'
+            write_header = not hist_path.exists()
+            with open(hist_path, 'a') as hf:
+                if write_header:
+                    hf.write('epoch,train_loss,val_loss,train_mse,val_mse,val_rmse,lr,minutes\n')
+                hf.write(f'{epoch+1},{train_metrics["loss"]:.6f},{val_metrics["loss"]:.6f},'
+                         f'{train_metrics["mse"]:.6f},{val_metrics["mse"]:.6f},{val_metrics["rmse"]:.6f},'
+                         f'{self.optimizer.param_groups[0]["lr"]:.3e},{minutes:.2f}\n')
+
             # Save checkpoint
             self.save_checkpoint(val_metrics, is_best)
             

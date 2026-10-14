@@ -1,219 +1,189 @@
 # CASPER: Context-Aware Structural Prior Enhanced Resolution
 
-A deep learning framework for high-resolution weather downscaling through WRF model downscaling using U-Net architecture with Multivariate Bias Correction (MBC).
+[![arXiv](https://img.shields.io/badge/arXiv-2609.40140-b31b1b.svg)](https://arxiv.org/abs/2609.40140)
 
-## Overview
+Code for **"Less is more: error-distance scaling relation for data-efficient kilometer-scale
+downscaling of extreme heat"** (Marey et al., 2026, [arXiv:2609.40140](https://arxiv.org/abs/2609.40140)).
 
-CASPER provides state-of-the-art spatial downscaling of Weather Research and Forecasting (WRF) model outputs using a specialized U-Net architecture enhanced with:
-- **Context-aware attention mechanisms** for capturing atmospheric patterns
-- **Structural priors** through static geographical features
-- **Multivariate Bias Correction (MBC)** loss for preserving statistical distributions
-- **Multi-scale structural loss** for maintaining meteorological continuity
+Kilometer-scale deep-learning downscaling is usually trained on decades of regional-climate
+simulation, which few groups can afford. This repository contains the model and the experiments
+the paper uses to ask four practical questions:
 
-## Features
+1. **How much simulation is needed?** Held-out error is set by how far the target climate lies
+   from the training climate, not by how many months were simulated. Across 112 (model, held-out
+   month) pairs, the 2 m temperature RMSE follows **RMSE = 0.83 + 2.95 d** (R² = 0.90;
+   leave-one-month-out R² = 0.89). Training volume explains only 7% of the variance.
+2. **Which data should be simulated?** Months chosen to span the target climate, instead of
+   simply more months.
+3. **How should generalization be measured?** By the climatological distance d between the
+   target and the training data, which can be computed *before* any simulation is run.
+4. **How is a model adapted to a new region?** By fine-tuning the decoder on a small sample of the
+   new region's own simulation, chosen to cover its climate.
 
-- **Adaptive Spatial Resolution**: Handles variable grid sizes through intelligent padding and tiling
-- **Multi-Variable Support**: Simultaneous downscaling of temperature, wind, humidity, and pressure fields
-- **Efficient Data Loading**: Smart RAM buffering with prefetching for large datasets
-- **Flexible Training**: Mixed precision support, gradient accumulation, and resumable preprocessing
-- **Comprehensive Evaluation**: Built-in metrics and visualization tools
+CASPER itself is a deterministic U-Net with attention and a multi-component loss. It is the fixed
+instrument for these experiments; the paper makes no claim that it outperforms generative
+downscalers.
+
+## Setup
+
+| | |
+|---|---|
+| Input | NARR reanalysis, 32 km: U, V, T, RH, P on 10 pressure levels + PSFC, plus static terrain height (HGT_M) and land use (LU_INDEX), 53 channels |
+| Target | WRF simulation, 1 km, Montréal d03 domain (363 × 390): T, U, V, RH on 10 levels (970–105 hPa) + T2, TSK, 42 channels |
+| Model | U-Net, base 256 channels, multipliers [1,2,3,4,5,6], attention at encoder levels [2,3,4,5], ~626 M parameters |
+| Loss | L1 (0.5) + Sobel gradient (2.0) + multiscale structure (0.5) + patch (0.1) + multivariate bias correction, MBC (0.1) |
+
+### The eight training months
+
+Selected from a 40-year NARR climatology of the domain to cover the four seasons and their extremes:
+
+| Winter | Spring | Summer | Fall |
+|---|---|---|---|
+| Jan 1981 | May 1984 | Jul 2002 | Sep 1999 |
+| Jan 1999 | May 2005 | Jul 2008 | Sep 2016 |
+
+5,905 hourly samples in total.
 
 ## Installation
 
-### Requirements
-
-- Python 3.8+
-- CUDA-capable GPU (recommended for training)
-- 64GB+ RAM (for data preprocessing)
-
-### Setup
-
-1. Clone the repository:
 ```bash
 git clone https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution
 cd CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution
-```
-
-2. Install dependencies:
-```bash
 pip install -r requirements.txt
 ```
 
-## Data Preparation
+Python 3.8+, PyTorch 2.x. Training the full model needs a 48 GB GPU and ~64 GB RAM for preprocessing.
 
-### Directory Structure
+## Repository layout
 
-Organize your WRF data as follows:
 ```
-data/
-├── raw/
-│   ├── geo_em/
-│   │   └── geo_em.d03.nc           # Static geographical data
-│   ├── met_em_training/            # Input meteorological data (training)
-│   │   └── met_em.d03.*            # 3-hourly met_em files
-│   ├── wrf_output_training/        # WRF output data (training)
-│   │   └── wrfout_d03_*            # Hourly WRF output files
-│   ├── met_em_test_typical/        # Test set for typical conditions
-│   ├── wrf_output_test_typical/
-│   ├── met_em_test_extreme/        # Test set for extreme events
-│   └── wrf_output_test_extreme/
-└── processed_data/                 # Preprocessed data will be saved here
+model.py, train.py, data_loader.py   CASPER model, training loop, cached data loading
+preprocess.py, adaptive_spatial.py   met_em/wrfout -> normalized .npz samples; grid-size handling
+config.yaml                          configuration used for every model in the paper
+evaluate_multiple.py                 multi-model evaluation: metrics, maps, spectra, distributions
+experiments/
+  data_budget/   training-budget experiments and the error-distance relation   (questions 1-3)
+  transfer/      regional adaptation: decoder fine-tuning, guided sample selection (question 4)
+  validation/    inference on new domains/events and validation against weather stations
 ```
 
-### Input Data Format
+See [`experiments/README.md`](experiments/README.md) for the scripts behind each figure.
 
-- **met_em files**: 3-hourly meteorological input fields
-- **WRF output files**: Hourly high-resolution output from WRF model
-- **geo_em file**: Static geographical features (terrain, land use, etc.)
+## Reproducing the error-distance relation
 
-### Preprocessing
+```bash
+cd experiments/data_budget
+python similarity_features.py --processed <processed_root>      # climate features -> features.csv
+python validate_heldout.py   --source <processed_root>          # held-out scores  -> heldout_validation.csv
+python fit_error_distance.py          # RMSE = 0.83 + 2.95 d, R² 0.90, LOMO R² 0.89, slope 95% CI
+python fig_budget_vs_distance.py      # Figure 2
+python fig_error_distance.py          # Figure 3
+```
 
-Run the preprocessing script to prepare training data:
+`validate_heldout.py` scores the data-budget models trained as described under [Training](#training).
+
+## Data preparation
+
+```
+data/raw/
+├── geo_em/geo_em.d03.nc               static fields (terrain, land use)
+├── met_em_training/met_em.d03.*       3-hourly NARR forcing on the 1 km grid (WPS metgrid output)
+├── wrf_output_training/wrfout_d03_*   hourly WRF output (training target)
+└── met_em_test_*/, wrf_output_test_*/ test splits
+```
 
 ```bash
 python preprocess.py --config config.yaml --workers 12
 ```
 
-**Key options:**
-- `--config`: Path to configuration file (default: `config.yaml`)
-- `--workers`: Number of parallel workers (default: 12)
-- `--force_restart`: Ignore existing processed samples and restart
-- `--split SPLIT_NAME`: Process only a specific data split
+Preprocessing interpolates the 3-hourly forcing to hourly, interpolates vertically to 10 levels,
+normalizes with statistics computed on the training split, and writes one compressed `.npz` per
+hour. The statistics are saved to `<processed>/inference_info/normalization_params.json`.
 
-**What preprocessing does:**
-1. Loads met_em files (3-hourly coarse resolution input)
-2. Temporally interpolates to match WRF output frequency (hourly)
-3. Vertically interpolates from 30 levels (met_em) to configurable levels (default: 10)
-4. Normalizes all variables using global statistics from training data
-5. Saves preprocessed samples as compressed .npz files
+> **Normalization rule.** Each preprocessed dataset carries its own `normalization_params.json`.
+> A checkpoint must be fed inputs normalized with, and its outputs denormalized with, the
+> statistics of the dataset it was **trained** on. Applying a model to data preprocessed with
+> other statistics needs [`experiments/transfer/norm_bridge.py`](experiments/transfer/norm_bridge.py).
+> A mismatch typically shows up as a several-kelvin temperature offset.
 
-**Resume capability:** The preprocessor automatically detects and skips already-processed samples, making it safe to interrupt and resume.
+For inference without a WRF target (new events, new regions), set `preprocessing.inference_mode: true`.
 
 ## Training
 
-### Basic Training
-
-Train the model with default settings:
-
 ```bash
 python train.py --config config.yaml
+python train.py --config config.yaml --checkpoint checkpoints/latest_checkpoint.pt   # resume
 ```
 
-### Advanced Options
+Checkpoints go to `training.checkpoint.path` (`best_model.pt` + periodic saves), and per-epoch
+losses go to `history.csv` in the same directory. Set `CASPER_MAX_CACHE_GB` to cap the in-RAM
+sample cache when running several trainings on one machine.
+
+To train on a subset of the months (the data-budget experiments):
 
 ```bash
-python train.py \
-    --config config.yaml \
-    --device cuda \
-    --checkpoint checkpoints/latest_checkpoint.pt  # Resume from checkpoint
+python experiments/data_budget/make_experiment.py --source <processed_root> \
+    --name b2_warm --months 200207 200807
+python train.py --config experiments/data_budget/runs/b2_warm/config.yaml
 ```
-
-**Key training parameters** (modify in `config.yaml`):
-- `num_epochs`: Total training epochs (default: 100)
-- `batch_size`: Batch size (default: 4)
-- `learning_rate`: Initial learning rate (default: 0.0001)
-- `use_static_features`: Include geographical static features (default: true)
-- `gradient_accumulation_steps`: Steps for gradient accumulation (default: 2)
-
-### Training Output
-
-Training produces:
-- **Checkpoints**: Saved every N epochs in `checkpoints/` directory
-- **Best model**: Automatically saved as `best_model.pt`
-- **Logs**: Training progress and performance metrics
-- **W&B Integration**: Real-time monitoring via Weights & Biases
 
 ## Evaluation
 
-Evaluate trained models on test datasets:
-
 ```bash
-python evaluate.py \
-    --checkpoint checkpoints/best_model.pt \
-    --data_path processed_data \
-    --split test_typical \
+python evaluate_multiple.py \
+    --unet_models checkpoints/best_model.pt \
+    --rf_models rf.pkl \
+    --data_path <processed_root> \
+    --splits test_typical test_extreme \
     --output_dir results/
 ```
 
-**Options:**
-- `--checkpoint`: Path to model checkpoint (or multiple for comparison)
-- `--split`: Test split name (e.g., `test_typical`, `test_extreme`)
-- `--data_path`: Path to preprocessed data
-- `--output_dir`: Directory for results and visualizations
-- `--level_idx`: Evaluate specific vertical level
+`--unet_models` takes several checkpoints for side-by-side comparison, and `--intr` adds an
+interpolation baseline. The evaluator writes metrics (RMSE, MAE, bias, R², KS), spatial maps, power
+spectra, distributions, gradient and vertical-profile figures. All models must share the
+normalization of `--data_path` (see the rule above). CorrDiff comparison (`--corrdiff_reg`,
+`--corrdiff_diff`) additionally needs a CorrDiff checkpoint and its dataset module and is optional.
 
-**Evaluation outputs:**
-- Comprehensive metrics (MSE, MAE, R², bias, etc.)
-- Visualizations comparing predictions vs. ground truth
-- Statistical distribution analysis
-- Spatial error maps
+## Applying CASPER to a new region or event
 
-## Configuration
+1. Download NARR for the period and run WPS (`ungrib.exe` + `metgrid.exe`) with the region's 1 km
+   `geo_em` file. No WRF run is needed for inference.
+2. Preprocess with `inference_mode: true`.
+3. Run the model and export surface fields:
+   `python experiments/validation/infer_casper.py --checkpoint ... --norm_json ... --samples_dir ... --geo_em ... --out run.nc`
+4. Validate against Environment and Climate Change Canada stations:
+   `python experiments/validation/validate_stations.py --casper run.nc --start ... --end ... --cities vancouver --out_prefix out/van`
+5. Optionally adapt with a small sample of the region's own WRF simulation:
+   `experiments/transfer/guided_select.py` → `experiments/transfer/finetune_transfer.py --select_list ...`
 
-The `config.yaml` file controls all aspects of the pipeline:
+## Data and weights
 
-### Key Configuration Sections
+NARR is available from the NCAR Research Data Archive (ds608.0). Station observations are from the
+Environment and Climate Change Canada historical climate archive (MSC GeoMet API). WRF simulations
+and preprocessed datasets are available from the authors on request. Trained weights will be
+released upon publication.
 
-**Model Architecture:**
-```yaml
-model:
-  architecture:
-    base_channels: 256
-    channel_multipliers: [1, 2, 3, 4, 5, 6]
-    attention_heads: 8
-    attention_layers: [2, 3, 4, 5]
+## Citation
+
+```bibtex
+@misc{marey2026less,
+  title         = {Less is more: error-distance scaling relation for data-efficient
+                   kilometer-scale downscaling of extreme heat},
+  author        = {Marey, Ahmed and Lu, Henry and Gaur, Abhishek and Goubran, Sherif and
+                   Aloui, Malek and Potsis, Theodore and Rolnick, David and
+                   Hernandez-Garcia, Alex and Wang, Liangzhu Leon},
+  year          = {2026},
+  eprint        = {2609.40140},
+  archivePrefix = {arXiv},
+  primaryClass  = {physics.ao-ph},
+  doi           = {10.48550/arXiv.2609.40140}
+}
 ```
 
-**Loss Functions:**
-```yaml
-model:
-  loss:
-    mse_weight: 1.0
-    mbc_enabled: true      # Multivariate Bias Correction
-    mbc_weight: 1.0
-    gradient_enabled: true  # Spatial gradient preservation
-    gradient_weight: 0.15
-```
+## License
 
-**Data Paths:**
-```yaml
-data:
-  paths:
-    processed: 'processed_data/'
-    geo_em: 'data/raw/geo_em/geo_em.d03.nc'
-    training:
-      met_em: 'data/raw/met_em_training'
-      wrf_output: 'data/raw/wrf_output_training'
-```
-
-## Sample Results
-
-### Example Visualization
-
-![Prediction and ground truth comparisons](figures/results.png)
-
-## Advanced Features
-
-### Adaptive Spatial Resolution
-
-CASPER automatically adapts to different grid sizes:
-- **Padding strategy**: For grids smaller than training size
-- **Tiling strategy**: For grids larger than training size
-- **Mixed strategy**: Combination for grids with mixed dimensions
-
-### Multi-Variable Downscaling
-
-Simultaneously downscales multiple atmospheric variables:
-- **3D variables**: Temperature (T), Wind components (U, V), Relative Humidity (RH), Pressure (P)
-- **2D variables**: 2-meter temperature (T2), Skin temperature (TSK)
-
-### Multivariate Bias Correction
-
-The MBC loss ensures:
-1. **Energy Distance**: Preserves multivariate statistical structure
-2. **Quantile Mapping**: Aligns prediction quantiles with ground truth
+Apache License 2.0. See [LICENSE](LICENSE).
 
 ## Contact
 
-For questions:
-- **Email**: leon.wang@concordia.cau
+Liangzhu (Leon) Wang, Concordia University: leon.wang@concordia.ca

@@ -42,7 +42,7 @@ Selected from a 40-year NARR climatology of the domain to cover the four seasons
 | Jan 1981 | May 1984 | Jul 2002 | Sep 1999 |
 | Jan 1999 | May 2005 | Jul 2008 | Sep 2016 |
 
-5,905 hourly samples in total.
+5,902 hourly samples in total.
 
 ## Installation
 

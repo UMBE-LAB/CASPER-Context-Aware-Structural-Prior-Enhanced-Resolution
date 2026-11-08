@@ -12,6 +12,7 @@ Notable changes to this project. Versions follow [semantic versioning](https://s
 - `AGENTS.md`, `AUTHORS.md`, `CONTRIBUTING.md`, this changelog, issue and pull request templates, and a `Dockerfile`.
 - Baselines and the drivers for Table 2 and Figures 4–7 (`experiments/paper_results/`).
 - Optional `training.seed`, which has no effect on existing configurations.
+- Framework and spatial result figures in the README.
 
 ### Changed
 - `requirements.txt` now pins the exact tested versions. `torchvision`, which nothing imports, was removed.

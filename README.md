@@ -32,6 +32,15 @@ The code is meant for students and researchers who want to reproduce the paper, 
 apply kilometer-scale downscaling in a new region. Its limitations are listed in
 [`docs/limitations.md`](docs/limitations.md).
 
+<p align="center">
+  <img src="docs/images/casper_framework.png" width="780" alt="The CASPER framework: training months chosen to span the climate, a U-Net with a structure-preserving loss, and the resulting error-distance relation and regional adaptation.">
+</p>
+
+**The CASPER framework** (Figure 1 of the paper). (a) Training months are chosen to span the climate before any
+simulation is run, and the network maps coarse reanalysis to the 1 km column. (b) The structure-preserving loss acts
+during training. (c) Held-out error follows the climatological distance from the training months, and a new region
+can be adapted with a short local simulation.
+
 ## Documentation
 
 | | |
@@ -67,6 +76,17 @@ Selected from a 40-year NARR climatology of the domain to cover the four seasons
 | Jan 1999 | May 2005 | Jul 2008 | Sep 2016 |
 
 5,902 hourly samples in total.
+
+### Example result
+
+<p align="center">
+  <img src="docs/images/spatial_maps_extreme.png" width="780" alt="Maps of temperature, wind and relative humidity at 970 hPa, 2 m temperature and skin temperature for the NARR input, the WRF target, a U-Net with L1 loss, a conditional GAN and CASPER.">
+</p>
+
+**Spatial prediction maps for the extreme test set**, averaged over its 670 warm-season hours (Figure 4 of the paper).
+Columns: NARR input (32 km), WRF target (1 km), U-Net with L1 loss only, conditional GAN, CASPER. Rows: temperature,
+zonal wind, meridional wind and relative humidity at 970 hPa, then 2 m temperature and skin temperature. Each panel
+gives the RMSE and bias against WRF. The domain covers 363 × 390 km around Montréal–Ottawa at 1 km.
 
 ## Installation
 

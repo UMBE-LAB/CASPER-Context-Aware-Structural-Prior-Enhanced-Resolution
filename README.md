@@ -1,6 +1,10 @@
 # CASPER: Context-Aware Structural Prior Enhanced Resolution
 
 [![arXiv](https://img.shields.io/badge/arXiv-2609.40140-b31b1b.svg)](https://arxiv.org/abs/2609.40140)
+[![tests](https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution/actions/workflows/tests.yml/badge.svg)](https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution/actions/workflows/tests.yml)
+
+**Status: research prototype.** This is the code of one paper. It is used for research and is not yet a
+general-purpose tool. Bugs may be fixed, and major new features are not planned.
 
 Code for **"Less is more: error-distance scaling relation for data-efficient kilometer-scale
 downscaling of extreme heat"** (Marey et al., 2026, [arXiv:2609.40140](https://arxiv.org/abs/2609.40140)).
@@ -23,6 +27,26 @@ the paper uses to ask four practical questions:
 CASPER itself is a deterministic U-Net with attention and a multi-component loss. It is the fixed
 instrument for these experiments; the paper makes no claim that it outperforms generative
 downscalers.
+
+The code is meant for students and researchers who want to reproduce the paper, or to study or
+apply kilometer-scale downscaling in a new region. Its limitations are listed in
+[`docs/limitations.md`](docs/limitations.md).
+
+## Documentation
+
+| | |
+|---|---|
+| [Installation](docs/installation.md) | Requirements, setup, container |
+| [Quick start](examples/quickstart/README.md) | A small example that runs on a CPU in about 2 minutes |
+| [Theory](docs/theory.md) | Model, loss, error-distance relation, units and conventions |
+| [Inputs and outputs](docs/input_output.md) | File formats, channel layout, data sources and archive |
+| [Validation](docs/validation.md) | Tests, tolerances, benchmark cases |
+| [Reproducibility](docs/reproducibility.md) | Which code and script produced each paper result |
+| [Limitations](docs/limitations.md) | Limitations and unfinished work |
+| [Troubleshooting](docs/troubleshooting.md) | Common errors |
+| [Developer guide](docs/developer_guide.md) | Workflow, design decisions, fragile parts, starter tasks |
+| [Handover](docs/handover.md) | Notes for the next maintainer |
+| [Contributing](CONTRIBUTING.md) | Issues, branches, review, style |
 
 ## Setup
 
@@ -49,10 +73,22 @@ Selected from a 40-year NARR climatology of the domain to cover the four seasons
 ```bash
 git clone https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution
 cd CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution
-pip install -r requirements.txt
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121   # or .../whl/cpu
+pip install -r requirements-dev.txt
 ```
 
-Python 3.8+, PyTorch 2.x. Training the full model needs a 48 GB GPU and ~64 GB RAM for preprocessing.
+Tested on Ubuntu 24.04 with Python 3.12 and PyTorch 2.5.1. Training the full model needs a 48 GB GPU
+and about 64 GB of RAM for preprocessing. See [`docs/installation.md`](docs/installation.md).
+
+## Quick start
+
+```bash
+python -m pytest -q                       # tests, about 40 seconds
+bash examples/quickstart/run_example.sh   # train, score and plot a small model, about 2 minutes on a CPU
+```
+
+See [`examples/quickstart/README.md`](examples/quickstart/README.md) for the expected output.
 
 ## Repository layout
 
@@ -65,6 +101,10 @@ experiments/
   data_budget/   training-budget experiments and the error-distance relation   (questions 1-3)
   transfer/      regional adaptation: decoder fine-tuning, guided sample selection (question 4)
   validation/    inference on new domains/events and validation against weather stations
+  paper_results/ baselines and the drivers for Table 2 and Figures 4-7
+examples/quickstart/                 small example that runs on a CPU
+tests/                               automatic tests
+docs/                                documentation
 ```
 
 See [`experiments/README.md`](experiments/README.md) for the scripts behind each figure.
@@ -159,9 +199,11 @@ normalization of `--data_path` (see the rule above). CorrDiff comparison (`--cor
 ## Data and weights
 
 NARR is available from the NCAR Research Data Archive (ds608.0). Station observations are from the
-Environment and Climate Change Canada historical climate archive (MSC GeoMet API). WRF simulations
-and preprocessed datasets are available from the authors on request. Trained weights will be
-released upon publication.
+Environment and Climate Change Canada historical climate archive (MSC GeoMet API).
+
+The WRF targets, model inputs, trained eight-month model, and the transfer windows with their fine-tuned
+models are archived on Zenodo, DOI [10.5281/zenodo.23392026](https://doi.org/10.5281/zenodo.23392026). The record becomes public when
+the journal revision is submitted. See [`docs/input_output.md`](docs/input_output.md).
 
 ## Citation
 
@@ -180,9 +222,11 @@ released upon publication.
 }
 ```
 
+Contributors are listed in [AUTHORS.md](AUTHORS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE). The archived data are CC BY 4.0.
 
 ## Contact
 

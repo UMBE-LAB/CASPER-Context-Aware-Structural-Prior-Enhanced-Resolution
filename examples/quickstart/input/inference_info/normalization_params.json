@@ -1,0 +1,121 @@
+{
+  "normalization_params": {
+    "input": {
+      "T": {
+        "mean": 254.18298341964808,
+        "std": 26.777689726127466,
+        "min": 202.36448669433594,
+        "max": 312.5418395996094,
+        "method": "standard"
+      },
+      "V": {
+        "mean": 0.3505203843808167,
+        "std": 11.53313141447846,
+        "min": -66.77701907687717,
+        "max": 71.46150716145834,
+        "method": "standard"
+      },
+      "static_LU_INDEX": {
+        "mean": 8.425471498198771,
+        "std": 6.772718746456409,
+        "min": 1.0,
+        "max": 40.0,
+        "method": "standard"
+      },
+      "PSFC": {
+        "mean": 98659.72497560937,
+        "std": 1623.6725873217902,
+        "min": 91598.8828125,
+        "max": 104559.3515625,
+        "method": "standard"
+      },
+      "P": {
+        "mean": 57504.861482696106,
+        "std": 31092.75209881174,
+        "min": 9999.9990234375,
+        "max": 104559.3515625,
+        "method": "standard"
+      },
+      "RH": {
+        "mean": 48.961709975480716,
+        "std": 27.88257552575029,
+        "min": -1.3877787807814457e-17,
+        "max": 100.0,
+        "method": "standard"
+      },
+      "static_HGT_M": {
+        "mean": 248.2197075651621,
+        "std": 170.2762052017042,
+        "min": 0.008311748504638672,
+        "max": 1352.0457763671875,
+        "method": "standard"
+      },
+      "U": {
+        "mean": 11.297978969662338,
+        "std": 12.518112770458625,
+        "min": -48.02026367187501,
+        "max": 85.19048224555121,
+        "method": "standard"
+      }
+    },
+    "output": {
+      "V": {
+        "mean": 0.27490796401085127,
+        "std": 11.177329103697277,
+        "min": -66.47782813178166,
+        "max": 69.54413689507379,
+        "method": "standard"
+      },
+      "T": {
+        "mean": 315.0370954116535,
+        "std": 41.03151446554565,
+        "min": 231.3515167236328,
+        "max": 446.7544250488281,
+        "method": "standard"
+      },
+      "T2": {
+        "mean": 280.24647486253724,
+        "std": 14.531276726069747,
+        "min": 231.38121032714844,
+        "max": 322.52459716796875,
+        "method": "standard"
+      },
+      "TSK": {
+        "mean": 279.948316898454,
+        "std": 15.673259534063504,
+        "min": 220.84910583496094,
+        "max": 342.94537353515625,
+        "method": "standard"
+      },
+      "RH": {
+        "mean": 21.53122188654883,
+        "std": 27.433358509634193,
+        "min": -1.3552527156068805e-20,
+        "max": 100.0,
+        "method": "standard"
+      },
+      "U": {
+        "mean": 10.546690882297934,
+        "std": 12.24609851884068,
+        "min": -40.69686084323459,
+        "max": 85.65254804823131,
+        "method": "standard"
+      }
+    }
+  },
+  "method": "standard",
+  "spatial_shape": [
+    99,
+    99
+  ],
+  "temporal_interpolation": {
+    "met_em_frequency_hours": 6.0,
+    "wrf_frequency_hours": 1.0,
+    "interpolation_method": "linear"
+  },
+  "parallel_processing": {
+    "num_workers": 12
+  },
+  "created_at": "2026-02-10T14:26:33.314770",
+  "note": "Use these parameters to normalize input data and denormalize predictions during inference"
+}

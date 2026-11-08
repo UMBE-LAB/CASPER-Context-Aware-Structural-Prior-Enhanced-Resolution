@@ -1,0 +1,11 @@
+{
+  "n_parameters": 1797290,
+  "n_test_hours": 4,
+  "epochs_run": 40,
+  "train_loss_first_epoch": 1.071069,
+  "train_loss_last_epoch": 0.281095,
+  "best_val_loss": 0.4290328919887543,
+  "t2_rmse_model_K": 2.472398042678833,
+  "t2_bias_model_K": -1.147765874862671,
+  "t2_rmse_interpolated_input_K": 1.8730509281158447
+}

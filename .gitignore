@@ -218,3 +218,6 @@ experiments/transfer/guided_lists/
 .DS_Store
 experiments/data_budget/features.csv
 experiments/data_budget/heldout_validation.csv
+
+# Quick-start output
+examples/quickstart/output/

@@ -51,7 +51,7 @@ can be adapted with a short local simulation.
 | [Inputs and outputs](docs/input_output.md) | File formats, channel layout, data sources and archive |
 | [Validation](docs/validation.md) | Tests, tolerances, benchmark cases |
 | [Reproducibility](docs/reproducibility.md) | Which code and script produced each paper result |
-| [Limitations](docs/limitations.md) | Limitations and unfinished work |
+| [Limitations](docs/limitations.md) | Limitations of the model and the code |
 | [Troubleshooting](docs/troubleshooting.md) | Common errors |
 | [Developer guide](docs/developer_guide.md) | Workflow, design decisions, fragile parts, starter tasks |
 | [Handover](docs/handover.md) | Notes for the next maintainer |

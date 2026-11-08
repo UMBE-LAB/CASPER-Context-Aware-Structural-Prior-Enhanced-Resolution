@@ -31,7 +31,7 @@ are the surviving copy, so they must be kept.
 ## Current state
 
 The status of the repository is **research prototype**. It is the code of one paper, and no new features are
-planned beyond the journal revision. The revision is unfinished; see [limitations.md](limitations.md).
+planned beyond the journal revision.
 
 ## Do not change without the supervisor's agreement
 

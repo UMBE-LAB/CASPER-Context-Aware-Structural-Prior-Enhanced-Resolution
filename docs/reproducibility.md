@@ -62,8 +62,3 @@ See [validation.md](validation.md) for numerical tolerances.
 - The published training runs took 3 minutes per epoch for one month and 31 minutes per epoch for eight months.
 - The `experiments/paper_results/` scripts expect the project layout in their
   [README](../experiments/paper_results/README.md).
-
-## Revision in progress
-
-Additional experiments for the journal revision are running and are not yet in this repository. See
-[limitations.md](limitations.md).

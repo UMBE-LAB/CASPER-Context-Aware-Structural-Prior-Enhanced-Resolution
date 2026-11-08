@@ -379,7 +379,7 @@ class WRFUNet(nn.Module):
                     gradient_loss = torch.tensor(0.0, device=pred.device)
             except Exception as e:
                 logger.error(f"Error in gradient loss: {e}")
-                gradient_loss = torch.tensor(0.0, device=pred.device)
+                raise
             
             gradient_weight = loss_config.get('gradient_weight', 0.1)
             loss_dict['gradient'] = gradient_loss
@@ -396,7 +396,7 @@ class WRFUNet(nn.Module):
                     multiscale_loss = torch.tensor(0.0, device=pred.device)
             except Exception as e:
                 logger.error(f"Error in multiscale loss: {e}")
-                multiscale_loss = torch.tensor(0.0, device=pred.device)
+                raise
             
             multiscale_weight = loss_config.get('multiscale_weight', 0.1)
             loss_dict['multiscale'] = multiscale_loss
@@ -413,7 +413,7 @@ class WRFUNet(nn.Module):
                     patch_loss = torch.tensor(0.0, device=pred.device)
             except Exception as e:
                 logger.error(f"Error in patch loss: {e}")
-                patch_loss = torch.tensor(0.0, device=pred.device)
+                raise
             
             patch_weight = loss_config.get('patch_weight', 0.05)
             loss_dict['patch'] = patch_loss
@@ -430,7 +430,7 @@ class WRFUNet(nn.Module):
                     mbc_loss = torch.tensor(0.0, device=pred.device)
             except Exception as e:
                 logger.error(f"Error in MBC loss: {e}")
-                mbc_loss = torch.tensor(0.0, device=pred.device)
+                raise
             
             mbc_weight = loss_config.get('mbc_weight', 0.0)
             loss_dict['mbc'] = mbc_loss
@@ -558,7 +558,7 @@ class MBCLoss(nn.Module):
             
         except Exception as e:
             logger.error(f"Error in MBCLoss: {str(e)}")
-            return torch.tensor(0.0, device=pred.device, requires_grad=True)
+            raise
     
     def _energy_distance(self, pred, target):
         """
@@ -612,14 +612,9 @@ class MBCLoss(nn.Module):
             
             return energy_dist
             
-        except RuntimeError as e:
-            if "out of memory" in str(e):
-                logger.warning("OOM in energy distance")
-                torch.cuda.empty_cache()
-            return None
         except Exception as e:
-            logger.warning(f"Energy distance error: {str(e)}")
-            return None
+            logger.error(f"Energy distance error: {str(e)}")
+            raise
     
     def _quantile_mapping_loss(self, pred, target):
         """
@@ -677,8 +672,8 @@ class MBCLoss(nn.Module):
                 return None
                 
         except Exception as e:
-            logger.warning(f"Quantile mapping loss error: {str(e)}")
-            return None
+            logger.error(f"Quantile mapping loss error: {str(e)}")
+            raise
 
 
 class SpatialGradientLoss(nn.Module):
@@ -769,14 +764,9 @@ class SpatialGradientLoss(nn.Module):
             
             return total_loss
             
-        except torch.cuda.OutOfMemoryError:
-            logger.error("CUDA OOM in gradient loss - returning zero gradient")
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-            return torch.tensor(0.0, device=pred.device, requires_grad=True)
         except Exception as e:
             logger.error(f"Error in gradient loss: {e}")
-            return torch.tensor(0.0, device=pred.device)
+            raise
 
 
 class MultiScaleStructuralLoss(nn.Module):
@@ -856,7 +846,7 @@ class MultiScaleStructuralLoss(nn.Module):
 
             except Exception as e:
                 logger.error(f"Error in multiscale SSIM loss at scale {scale}: {e}")
-                continue
+                raise
 
         if torch.isnan(total_loss):
             return torch.tensor(0.0, device=pred.device)
@@ -875,11 +865,9 @@ class LocalPatchLoss(nn.Module):
         self.num_patches = 32 
         self.eps = 1e-8 
     
-    def extract_patches(self, x, num_patches):
-        """Extract random patches from the input"""
-        b, c, h, w = x.shape
-        patches = []
-        
+    def sample_locations(self, h, w, num_patches):
+        """Draw the top-left corner of each patch"""
+        locations = []
         for _ in range(num_patches):
             max_h = max(0, h - self.patch_size)
             max_w = max(0, w - self.patch_size)
@@ -890,7 +878,14 @@ class LocalPatchLoss(nn.Module):
             else:
                 h_start = 0
                 w_start = 0
-            
+            locations.append((h_start, w_start))
+        return locations
+    
+    def extract_patches(self, x, locations):
+        """Extract the patches at the given locations"""
+        patches = []
+        
+        for h_start, w_start in locations:
             patch = x[:, :, h_start:h_start+self.patch_size, w_start:w_start+self.patch_size]
             
             if patch.shape[2] < self.patch_size or patch.shape[3] < self.patch_size:
@@ -925,8 +920,9 @@ class LocalPatchLoss(nn.Module):
             return loss
         
         try:
-            pred_patches = self.extract_patches(pred, self.num_patches)
-            target_patches = self.extract_patches(target, self.num_patches)
+            locations = self.sample_locations(h, w, self.num_patches)
+            pred_patches = self.extract_patches(pred, locations)
+            target_patches = self.extract_patches(target, locations)
             
             b, n, c, ph, pw = pred_patches.shape
             pred_flat = pred_patches.reshape(b, n, -1)
@@ -947,7 +943,7 @@ class LocalPatchLoss(nn.Module):
             
         except Exception as e:
             logger.error(f"Error in patch loss computation: {e}")
-            return torch.tensor(0.0, device=pred.device)
+            raise
 
 
 # Utility function to create model with automatic channel detection

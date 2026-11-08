@@ -660,6 +660,16 @@ def main():
     logger.info(f'\nModel configuration:')
     logger.info(f'  Static features: {"ENABLED" if use_static else "DISABLED"}')
     
+    # Optional seed (training.seed). The published models set none; the train/validation split is always fixed at 42.
+    seed = config['training'].get('seed')
+    if seed is not None:
+        import random
+        random.seed(seed)
+        np.random.seed(seed)
+        torch.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+        logger.info(f'Seed set to {seed}')
+
     # Set debug mode and logging level
     if args.debug:
         torch.autograd.set_detect_anomaly(True)
@@ -723,7 +733,7 @@ def main():
         trainer.optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
         if 'scheduler_state_dict' in checkpoint and checkpoint['scheduler_state_dict'] is not None:
             trainer.scheduler.load_state_dict(checkpoint['scheduler_state_dict'])
-        trainer.epoch = checkpoint['epoch']
+        trainer.epoch = checkpoint['epoch'] + 1
         trainer.best_val_loss = checkpoint.get('best_val_loss', float('inf'))
         trainer.global_step = checkpoint.get('global_step', 0)
         start_epoch = checkpoint['epoch'] + 1

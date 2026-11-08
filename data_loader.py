@@ -252,10 +252,8 @@ class OptimizedWRFDataset(Dataset):
             
         except Exception as e:
             logger.error(f"Error loading sample {idx}: {e}")
-            # Return placeholder tensors with correct dimensions for 10-level data
-            input_channels = 51 if not self.use_static_features else 53
-            output_channels = 42 
-            return (torch.zeros(input_channels, 363, 390), torch.zeros(output_channels, 363, 390))
+            raise RuntimeError(f"Could not read sample file {file_path}: {e}") from e
+
     
     def _prefetch_worker(self):
         """Background worker for prefetching samples"""

@@ -458,10 +458,10 @@ def load_variable_from_file(file_path, var_name, is_3d, is_output=False):
                     v_raw = ds['V'].values.astype(np.float32)
                     data = 0.5 * (v_raw[..., :-1, :] + v_raw[..., 1:, :])  # Destagger
                 elif var_name == 'RH':
-                    # Simplified RH calculation
-                    temp_k = ds['T'].values + 300.0
+                    theta = ds['T'].values + 300.0
                     qvapor = ds['QVAPOR'].values
                     pressure = ds['P'].values + ds['PB'].values
+                    temp_k = theta * (pressure / 100000.0) ** (2.0 / 7.0)
                     
                     epsilon = 0.622
                     es = 6.112 * np.exp(17.67 * (temp_k - 273.15) / (temp_k - 29.65))
@@ -524,7 +524,7 @@ def handle_outliers(data, var_name, validation_config, window_size=3):
     if np.any(np.isnan(data)):
         # Simple forward/backward fill for 2D data
         if len(data.shape) == 2:
-            data = pd.DataFrame(data).fillna(method='ffill').fillna(method='bfill').values
+            data = pd.DataFrame(data).ffill().bfill().values
         else:
             # For higher dimensions, use simple mean fill
             data = np.nan_to_num(data, nan=np.nanmean(data))

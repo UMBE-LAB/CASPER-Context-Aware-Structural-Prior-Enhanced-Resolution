@@ -46,4 +46,3 @@ planned beyond the journal revision.
 3. Add a probabilistic model and compare its spread with the error-distance relation.
 4. Train on more than one domain to separate geographic from climatological distance.
 5. Add temporal context, using more than one input hour.
-6. Replace the Toronto domain with a complete simulation.

@@ -33,7 +33,7 @@ apply kilometer-scale downscaling in a new region. Its limitations are listed in
 [`docs/limitations.md`](docs/limitations.md).
 
 <p align="center">
-  <img src="docs/images/casper\_framework.png" width="780" alt="The CASPER framework: training months chosen to span the climate, a U-Net with a structure-preserving loss, and the resulting error-distance relation and regional adaptation.">
+  <img src="docs/images/casper_framework.png" width="780" alt="The CASPER framework: training months chosen to span the climate, a U-Net with a structure-preserving loss, and the resulting error-distance relation and regional adaptation.">
 </p>
 
 **The CASPER framework** (Figure 1 of the paper). (a) Training months are chosen to span the climate before any
@@ -80,7 +80,7 @@ Selected from a 40-year NARR climatology of the domain to cover the four seasons
 ### Example result
 
 <p align="center">
-  <img src="docs/images/spatial\_maps\_extreme.png" width="780" alt="Maps of temperature, wind and relative humidity at 970 hPa, 2 m temperature and skin temperature for the NARR input, the WRF target, a U-Net with L1 loss, a conditional GAN and CASPER.">
+  <img src="docs/images/spatial_maps_extreme.png" width="780" alt="Maps of temperature, wind and relative humidity at 970 hPa, 2 m temperature and skin temperature for the NARR input, the WRF target, a U-Net with L1 loss, a conditional GAN and CASPER.">
 </p>
 
 **Spatial prediction maps for the extreme test set**, averaged over its 670 warm-season hours (Figure 4 of the paper).

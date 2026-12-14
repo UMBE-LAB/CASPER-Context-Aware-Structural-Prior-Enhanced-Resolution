@@ -41,12 +41,13 @@ apply kilometer-scale downscaling in a new region. Its limitations are listed in
 [`docs/limitations.md`](docs/limitations.md).
 
 <p align="center">
-  <img src="docs/images/casper_framework.png" width="780" alt="The CASPER framework: training months chosen to span the climate, a U-Net with a structure-preserving loss, and the resulting error-distance relation and regional adaptation.">
+  <img src="docs/images/casper_framework.png" width="780" alt="The CASPER framework: training months chosen to span the climate, a U-Net with a structure-preserving loss that predicts a correction to the interpolated input, and the resulting error-distance relation and regional adaptation.">
 </p>
 
 **The CASPER framework** (Figure 1 of the paper). (a) Training months are chosen to span the climate before any
-simulation is run, and the network maps coarse reanalysis to the 1 km column. (b) The structure-preserving loss acts
-during training. (c) Held-out error follows the climatological distance from the training months, and a new region
+simulation is run, and the network returns a correction that is added to the interpolated reanalysis to give the
+1 km column. (b) The structure-preserving loss acts during training. (c) Held-out error is flat near the training
+climate and rises beyond it, about eight times faster when the network predicts the field itself; a new region
 can be adapted with a short local simulation.
 
 ## Documentation
@@ -88,13 +89,14 @@ Selected from a 40-year NARR climatology of the domain to cover the four seasons
 ### Example result
 
 <p align="center">
-  <img src="docs/images/spatial_maps_extreme.png" width="780" alt="Maps of temperature, wind and relative humidity at 970 hPa, 2 m temperature and skin temperature for the NARR input, the WRF target, a U-Net with L1 loss, a conditional GAN and CASPER.">
+  <img src="docs/images/spatial_maps_extreme.png" width="780" alt="Maps of potential temperature, wind and relative humidity at 970 hPa, 2 m temperature and skin temperature for the NARR input, the WRF target, CASPER trained with the L1 term alone, a conditional GAN, CorrDiff and CASPER.">
 </p>
 
-**Spatial prediction maps for the extreme test set**, averaged over its 670 warm-season hours (Figure 4 of the paper).
-Columns: NARR input (32 km), WRF target (1 km), U-Net with L1 loss only, conditional GAN, CASPER. Rows: temperature,
-zonal wind, meridional wind and relative humidity at 970 hPa, then 2 m temperature and skin temperature. Each panel
-gives the RMSE and bias against WRF. The domain covers 363 × 390 km around Montréal–Ottawa at 1 km.
+**Spatial prediction maps for the extreme test set**, averaged over its 670 warm-season hours (Figure 5 of the paper).
+Columns: NARR input (32 km), WRF target (1 km), CASPER trained with the L1 term alone, conditional GAN, CorrDiff,
+CASPER. Rows: potential temperature, zonal wind, meridional wind and relative humidity at 970 hPa, then 2 m temperature
+and skin temperature. Each panel gives the RMSE and bias against WRF. The domain covers 363 × 390 km around
+Montréal–Ottawa at 1 km.
 
 ## Installation
 

@@ -6,11 +6,12 @@ Scripts behind the paper's results. Every script takes paths as arguments; run `
 
 | Script | Purpose | Needs |
 |---|---|---|
-| `make_experiment.py` | Build a training run from a subset of the eight months (symlinks + config) | preprocessed months |
+| `make_experiment.py` | Build a training run from a subset of the eight months (symlinks + config); `--own_statistics`, `--absolute`, `--seed` | preprocessed months |
+| `own_statistics.py` | Standardization with a configuration's own statistics: the maps, and a wrapper to score such a model | preprocessed months |
 | `similarity_features.py` | Per-sample domain-mean (T2, RH) of each month → `features.csv` | preprocessed months |
 | `similarity_metrics.py` | Distances between a training month-set and a target month (standardized-Euclidean centre distance d, edge and nearest-neighbour variants) | `features.csv` |
 | `validate_heldout.py` | Score every trained run on its held-out months → `heldout_validation.csv` | checkpoints + preprocessed months |
-| `fit_error_distance.py` | Fit RMSE = a + b·d, leave-one-month-out R², month-block bootstrap CI | `heldout_validation.csv` only |
+| `fit_error_distance.py` | Fit RMSE = a + b·d and the plateau form, leave-one-month-out R², month-block bootstrap CI | `heldout_validation.csv` only |
 | `fig_budget_vs_distance.py` | **Figure 2**: error by training budget, coloured by distance | the two CSVs |
 | `fig_error_distance.py` | **Figure 3**: the error–distance relation and its leave-one-month-out validation (`--si`: distance-metric comparison) | the two CSVs |
 

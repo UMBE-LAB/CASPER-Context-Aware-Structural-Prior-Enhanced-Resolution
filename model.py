@@ -196,7 +196,76 @@ class WRFUNet(nn.Module):
         logger.info(f"  Gradient: {loss_config.get('gradient_enabled', False)} (weight={loss_config.get('gradient_weight', 0.0)})")
         logger.info(f"  Multi-scale: {loss_config.get('multiscale_enabled', False)} (weight={loss_config.get('multiscale_weight', 0.0)})")
         logger.info(f"  Patch: {loss_config.get('patch_enabled', False)} (weight={loss_config.get('patch_weight', 0.0)})")
-    
+
+        # Structural prior: the network predicts a correction to the interpolated coarse input,
+        # output = prior(input) + network(input)
+        self.residual_skip = bool(config['model'].get('residual_skip', False))
+        if self.residual_skip:
+            self._init_residual_skip(config)
+
+    def _init_residual_skip(self, config):
+        """Fixed prior computed from the interpolated coarse input, one field per output channel.
+
+        Channel layout of the paper's configuration:
+          input  53: U 0:10, V 10:20, T 20:30 (K), RH 30:40, P 40:50 (Pa), PSFC 50, land use 51, terrain 52
+          output 42: potential temperature 0:10 (K), U 10:20, V 20:30, RH 30:40, T2 40, TSK 41
+        The lowest input level is the surface level of the interpolated reanalysis (its pressure is the surface
+        pressure), so its temperature is the 2 m temperature of the reanalysis.
+        Prior, in physical units: potential temperature T (1e5 / P)^0.2857 at each level, the input wind components,
+        the input temperature of the surface level for T2 and TSK, and the input relative humidity when the target is
+        the relative humidity at air temperature (data.rh_at_air_temperature); otherwise the humidity channels have
+        no prior. The statistics are those of the data the model is trained on: model.residual_norm_json if it is
+        set (a script that loads a checkpoint sets it), otherwise <processed>/inference_info/normalization_params.json.
+        """
+        norm_path = config['model'].get('residual_norm_json')
+        if not norm_path:
+            norm_path = Path(config.get('data', {}).get('paths', {}).get('processed', '')) / 'inference_info' / 'normalization_params.json'
+        norm_path = Path(norm_path)
+        if not norm_path.is_file():
+            raise FileNotFoundError(
+                f"The structural prior needs the normalization statistics of the training data, not found at {norm_path}. "
+                "Set model.residual_norm_json to the normalization_params.json of the dataset the model was trained on.")
+        with open(norm_path) as fh:
+            norm = json.load(fh)['normalization_params']
+        stats_in, stats_out = norm['input'], norm['output']
+        override = config['data'].get('norm_override')   # data standardized with the configuration's own statistics
+        if override:
+            with open(override) as fh:
+                own = json.load(fh)['stats']
+            stats_in, stats_out = own['input'], own['output']
+        pair = lambda stats, key: (float(stats[key]['mean']), float(stats[key]['std']))
+        self._prior_in = {key: pair(stats_in, key) for key in ('U', 'V', 'T', 'P')}
+        self._prior_out = {key: pair(stats_out, key) for key in ('T', 'U', 'V', 'T2', 'TSK')}
+        self._prior_rh = None
+        if config['data'].get('rh_at_air_temperature', False):
+            if override:
+                rh_out = pair(stats_out, 'RH')
+            else:
+                with open(norm_path.parent / 'rh_statistics.json') as fh:
+                    rh = json.load(fh)
+                rh_out = (float(rh['mean']), float(rh['std']))
+            self._prior_rh = (pair(stats_in, 'RH'), rh_out)
+        nn.init.zeros_(self.output_proj.weight)      # training starts from the prior (zero correction)
+        nn.init.zeros_(self.output_proj.bias)
+        logger.info(f"Structural prior enabled (statistics: {norm_path}); output projection initialized at zero")
+
+    def _residual_prior(self, x):
+        physical = lambda key, channels: x[:, channels] * self._prior_in[key][1] + self._prior_in[key][0]
+        standardized = lambda key, values: (values - self._prior_out[key][0]) / self._prior_out[key][1]
+        u = physical('U', slice(0, 10)); v = physical('V', slice(10, 20))
+        t = physical('T', slice(20, 30)); p = physical('P', slice(40, 50)).clamp(min=1000.0)
+        theta = t * (100000.0 / p) ** 0.2857
+        prior = torch.zeros(x.shape[0], self.output_channels, x.shape[2], x.shape[3], device=x.device, dtype=x.dtype)
+        prior[:, 0:10] = standardized('T', theta)
+        prior[:, 10:20] = standardized('U', u)
+        prior[:, 20:30] = standardized('V', v)
+        prior[:, 40:41] = standardized('T2', t[:, 0:1])
+        prior[:, 41:42] = standardized('TSK', t[:, 0:1])
+        if self._prior_rh is not None:
+            (mean_in, std_in), (mean_out, std_out) = self._prior_rh
+            prior[:, 30:40] = ((x[:, 30:40] * std_in + mean_in).clamp(0.0, 100.0) - mean_out) / std_out
+        return prior
+
     def _calculate_channels(self):
         """Calculate expected channels from configuration"""
         input_vars = self.config['data']['variables']['input']
@@ -297,6 +366,7 @@ class WRFUNet(nn.Module):
         return None
     
     def forward(self, x):
+        x_in = x
         if torch.isnan(x).any():
             logger.error("NaN detected in input!")
             x = torch.nan_to_num(x, nan=0.0)
@@ -333,6 +403,8 @@ class WRFUNet(nn.Module):
             x = attention(x) 
         
         output = self.output_proj(x)
+        if self.residual_skip:
+            output = output + self._residual_prior(x_in)
         
         if torch.isnan(output).any():
             logger.error("NaN detected in model output!")

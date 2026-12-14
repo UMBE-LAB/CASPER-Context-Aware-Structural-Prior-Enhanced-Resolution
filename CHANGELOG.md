@@ -2,7 +2,26 @@
 
 Notable changes to this project. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## v1.1.0 (2026-12-14)
+
+The code of the revised manuscript.
+
+### Added
+- Structural prior (`model.residual_skip`): the network predicts a correction to the interpolated coarse input.
+- Relative humidity at air temperature as the humidity target (`humidity.py`, `data.rh_at_air_temperature`), with
+  `level_pressure.npz` and `rh_statistics.json` in `inference_info/`.
+- Standardization with a configuration's own statistics (`experiments/data_budget/own_statistics.py`,
+  `make_experiment.py --own_statistics`), and `make_experiment.py --absolute` and `--seed`.
+- Plateau form of the error-distance relation in `fit_error_distance.py`.
+- Tests for the prior, the humidity derivation, the own-statistics maps and the plateau fit.
+
+### Changed
+- `config.yaml` and the quick-start use the structural prior and the relative humidity at air temperature. The
+  quick-start reference output was regenerated.
+- README and documentation give the results of the revised manuscript. The data archive is cited by the DOI of all
+  its versions; version 2 holds the model and the tables of the revised manuscript.
+
+## Unreleased (before v1.1.0)
 
 ### Added
 - Quick-start example with real data, running on a CPU in about 2 minutes (`examples/quickstart/`).

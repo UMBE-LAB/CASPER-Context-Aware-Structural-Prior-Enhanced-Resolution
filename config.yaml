@@ -11,6 +11,7 @@ model:
 
   use_static_features: true
   use_gradient_checkpointing: false
+  residual_skip: true              # the network predicts a correction to the interpolated coarse input
 
   loss:
     mse_weight: 0.5
@@ -95,6 +96,7 @@ data:
       - {name: 'TSK', is_3d: false}
 
   levels: 10
+  rh_at_air_temperature: true      # relative humidity with respect to saturation at air temperature (humidity.py)
 
   buffer:
     max_ram_usage_gb: 80

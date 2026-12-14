@@ -29,7 +29,9 @@ def example_dir():
 @pytest.fixture()
 def tiny_config():
     """The quick-start configuration: real data flow and loss weights, 1.8 M parameters."""
-    return copy.deepcopy(yaml.safe_load((EXAMPLE / "config_quickstart.yaml").read_text()))
+    config = copy.deepcopy(yaml.safe_load((EXAMPLE / "config_quickstart.yaml").read_text()))
+    config["data"]["paths"]["processed"] = str(EXAMPLE / "input")      # absolute, so tests run from any directory
+    return config
 
 
 @pytest.fixture(scope="session")

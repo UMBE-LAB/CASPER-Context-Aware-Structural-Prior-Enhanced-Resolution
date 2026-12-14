@@ -38,15 +38,16 @@ bash examples/quickstart/run_example.sh
 | Quantity | Expected |
 |---|---|
 | Parameters | 1,797,290 |
-| Training loss, first to last epoch | 1.07 to 0.28 |
-| Best validation loss | 0.43 |
-| T2 RMSE, this model | 2.47 K |
+| Training loss, first to last epoch | 0.47 to 0.23 |
+| Best validation loss | 0.26 |
+| T2 RMSE, this model | 1.38 K |
 | T2 RMSE, interpolated input | 1.87 K |
 
 ## How to read the result
 
 **This example checks the workflow and is not a demonstration of skill.** The model has 1.8 M parameters and 14 training
-hours, against 626 M parameters and 5,902 hours in the paper, so it does worse than simple interpolation. That is the
-expected result. The training loss should fall, and the numbers should match the reference.
+hours, against 626 M parameters and 5,902 hours in the paper. Like the published model it predicts a correction to the
+interpolated input, so training starts at the error of the interpolated input and lowers it. The training loss should
+fall, and the numbers should match the reference.
 
 Tolerances are explained in [`docs/validation.md`](../../docs/validation.md).

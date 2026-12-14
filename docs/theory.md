@@ -19,6 +19,22 @@ A U-Net (`model.py`, `WRFUNet`). Six encoder stages, a bottleneck and six decode
 - Self-attention is only active where the feature map has 32 pixels or fewer per side.
 - Because of the 32 groups, every level's channel count must be a multiple of 32.
 
+## Structural prior
+
+With `model.residual_skip: true` (the published configuration) the network predicts a correction to the
+interpolated coarse input: `output = prior(input) + network(input)`. The prior is fixed and is computed from the
+input channels (`WRFUNet._residual_prior`):
+
+| Output | Prior |
+|---|---|
+| Potential temperature, 10 levels | `T (10⁵ / P)^0.2857` from the input temperature and pressure of the level of the same rank |
+| U, V, 10 levels | The input wind components |
+| Relative humidity, 10 levels | The input relative humidity, when the target is the relative humidity at air temperature |
+| T2, TSK | The input temperature of the surface level, which is the 2 m temperature of the reanalysis |
+
+The output projection is initialized at zero, so training starts from the prior. With `residual_skip: false`
+the network predicts the field itself; the paper uses five such models as a contrast.
+
 ## Loss
 
 `L = 0.5 L_MAE + 2.0 L_grad + 0.5 L_MS + 0.1 L_patch + 0.1 L_MBC`, evaluated in normalized units.
@@ -42,17 +58,23 @@ is used only for early stopping (patience 15, minimum improvement 10⁻⁴).
 The central result of the paper. For a model trained on a set of months and evaluated on a month it
 never saw:
 
-`T2 RMSE = 0.83 + 2.95 d`, with `d = ‖(mean_target − mean_train) / std_train‖`
+`T2 RMSE = 2.36 + 0.36 d`, with `d = ‖(mean_target − mean_train) / std_train‖`
 
 Each point is one hour's domain-mean (T2, RH), and `std_train` is the per-axis standard deviation of
-the training cloud. Fitted on 112 (model, held-out month) pairs: R² = 0.90, leave-one-month-out R² = 0.89,
-slope 95% confidence interval 2.50–3.10 from a month-block bootstrap. See `experiments/data_budget/`.
+the training cloud. Fitted on 112 (model, held-out month) pairs: R² = 0.60, leave-one-month-out R² = 0.49,
+slope 95% confidence interval 0.19–0.42 from a month-block bootstrap. The growth is not uniform: the error
+stays near 2.61 K up to `d = 0.90` and rises by 0.38 K per unit beyond (R² = 0.61, leave-one-month-out
+R² = 0.49, with the threshold chosen again in every fold). Among the 64 pairs with `d < 2` the distance does
+not rank the cases. Without the structural prior the slope is 3.2 K per unit on the same pairs.
+See `experiments/data_budget/`.
 
 ## Regional adaptation
 
 To apply a trained model to a new region, the encoder is frozen and the decoder is fine-tuned on a small
 sample of that region's own simulation (`experiments/transfer/finetune_transfer.py`). Samples can be
-chosen to cover the region's climate by farthest-point selection (`guided_select.py`).
+chosen at random or to cover the region's climate by farthest-point selection (`guided_select.py`); in the
+paper the two give the same error. Relative humidity is left out of the fine-tuning loss, because the
+pressure map of `humidity.py` belongs to the Montréal–Ottawa domain.
 
 ## Units and conventions
 
@@ -66,7 +88,7 @@ chosen to cover the region's climate by farthest-point selection (`guided_select
 | Land use | `static_LU_INDEX` | category | Normalized like a continuous field |
 | Target 3-D "T" | `T` | K | **Potential temperature θ**, not air temperature. WRF `T` perturbation + 300 K |
 | Target winds | `U`, `V` | m s⁻¹ | Destaggered, grid-relative |
-| Target relative humidity | `RH` | %, 0–100 | From WRF `QVAPOR`, pressure and air temperature |
+| Target relative humidity | `RH` | %, 0–100 | With respect to saturation over water at air temperature. Derived when a sample is loaded (`humidity.py`, `data.rh_at_air_temperature`) from the humidity variable of the processed files, which is referred to saturation at potential temperature |
 | Target 2 m temperature, skin temperature | `T2`, `TSK` | K | |
 
 - **Winds** are relative to the model grid. Positive `U` points toward increasing `x`, positive `V` toward

@@ -21,12 +21,15 @@ CASPER_HELDOUT_CSV=/path/to/heldout_validation.csv python -m pytest -q
 |---|---|---|
 | Analytical | `test_losses.py` | Sobel gradients of a linear field equal its slope; L1 of a known offset; loss terms vanish for identical fields |
 | Analytical | `test_preprocess.py` | Linear vertical interpolation is exact for a linear profile; destaggering; relative humidity from known inputs |
-| Analytical | `test_error_distance.py` | Least squares recovers an exact line; `d` matches a hand-computed value of √13 |
+| Analytical | `test_error_distance.py` | Least squares recovers an exact line and an exact plateau; `d` matches a hand-computed value of √13 |
 | Dimensional and scaling | `test_normalization.py` | Physical values are preserved across normalizations; static channels are unchanged |
 | Conventions | `test_preprocess.py` | The target "T" is θ; winds are destaggered |
 | Size regression | `test_model.py` | The published configuration has exactly 625,717,802 parameters |
 | Output regression | `test_example_workflow.py` | Network output statistics match a stored reference; example data match their expected baseline |
-| Published-result regression | `test_error_distance.py` | RMSE = 0.83 + 2.95 d, R² 0.90, leave-one-month-out R² 0.89 |
+| Published-result regression | `test_error_distance.py` | RMSE = 2.36 + 0.36 d, R² 0.60, leave-one-month-out R² 0.49; plateau of 2.61 K up to d = 0.90, then 0.38 K per unit |
+| Structural prior | `test_model.py` | An untrained model returns the prior; its 2 m temperature is the input temperature of the surface level |
+| Humidity | `test_humidity.py` | Level pressure decreases upward from the surface pressure; the derived humidity is a percentage and changes only the humidity channels |
+| Own statistics | `test_own_statistics.py` | The maps standardize the chosen samples; the wrapper returns fields in the shared standardization |
 | Integration | `test_example_workflow.py` | `train.py` runs end to end and writes valid checkpoints |
 | Error handling | `test_losses.py`, `test_example_workflow.py` | A failure in a loss term or an unreadable sample stops the run; a resumed run reaches the requested epoch |
 | Hygiene | `test_repository.py` | No personal machine paths; no file above 10 MB |

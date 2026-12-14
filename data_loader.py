@@ -244,6 +244,24 @@ class OptimizedWRFDataset(Dataset):
                     if file_channels > self.static_channels:
                         input_data = input_data[:file_channels - self.static_channels]
             
+            # Relative humidity with respect to saturation at air temperature (humidity.py)
+            if self.config['data'].get('rh_at_air_temperature', False):
+                import humidity
+                output_data = humidity.derive_target(humidity.load(self.data_path.parent / 'inference_info'), input_data, output_data)
+
+            # Optional: standardization with the statistics of this configuration's own months
+            # (data.norm_override, written by experiments/data_budget/make_experiment.py --own_statistics)
+            override = self.config['data'].get('norm_override')
+            if override:
+                if not hasattr(self, '_override'):
+                    import json
+                    maps = json.load(open(override))
+                    self._override = {k: (np.asarray(maps[k]['a'], np.float32)[:, None, None],
+                                          np.asarray(maps[k]['b'], np.float32)[:, None, None]) for k in ('input', 'output')}
+                (a_in, b_in), (a_out, b_out) = self._override['input'], self._override['output']
+                input_data = input_data * a_in[:input_data.shape[0]] + b_in[:input_data.shape[0]]
+                output_data = output_data * a_out + b_out
+
             # Convert to tensors
             input_tensor = torch.from_numpy(input_data)
             output_tensor = torch.from_numpy(output_data)

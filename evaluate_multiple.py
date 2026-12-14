@@ -274,6 +274,8 @@ class MultiModelEvaluator:
                 raise ValueError(f"Checkpoint {checkpoint_path} does not contain config!")
 
             config = checkpoint['config']
+            # The structural prior uses the statistics of the evaluated dataset
+            config.setdefault('model', {})['residual_norm_json'] = str(self.data_path / 'inference_info' / 'normalization_params.json')
             self.configs.append(config)
 
             # Create model
@@ -1346,6 +1348,9 @@ class MultiModelEvaluator:
                 with np.load(sample_file) as data:
                     inputs_np = data['input']  # Shape: (C_in, H, W)
                     targets_np = data['output']  # Shape: (C_out, H, W)
+                if any(c and c.get('data', {}).get('rh_at_air_temperature', False) for c in self.configs):
+                    import humidity
+                    targets_np = humidity.derive_target(humidity.load(self.data_path / 'inference_info'), inputs_np, targets_np)
 
                 # Convert to torch tensors and add batch dimension
                 inputs = torch.from_numpy(inputs_np).unsqueeze(0).float().to(self.device)  # (1, C_in, H, W)

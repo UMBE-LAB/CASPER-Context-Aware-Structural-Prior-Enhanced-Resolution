@@ -13,20 +13,28 @@ Kilometer-scale deep-learning downscaling is usually trained on decades of regio
 simulation, which few groups can afford. This repository contains the model and the experiments
 the paper uses to ask four practical questions:
 
-1. **How much simulation is needed?** Held-out error is set by how far the target climate lies
-from the training climate, not by how many months were simulated. Across 112 (model, held-out
-month) pairs, the 2 m temperature RMSE follows **RMSE = 0.83 + 2.95 d** (R² = 0.90;
-leave-one-month-out R² = 0.89). Training volume explains only 7% of the variance.
+1. **How much simulation is needed?** For targets across the year, held-out error depends on how
+far the target climate lies from the training climate, not on how many months were simulated.
+Across 112 (model, held-out month) pairs, the 2 m temperature RMSE stays near **2.6 K up to a
+climatological distance d of 0.9 and rises by 0.4 K per unit beyond** (straight-line fit
+2.36 + 0.36 d, R² = 0.60; leave-one-month-out R² = 0.49). On extreme and typical summer weeks,
+four months, half of the simulation, match all eight with the right choice of months.
 2. **Which data should be simulated?** Months chosen to span the target climate, instead of
 simply more months.
 3. **How should generalization be measured?** By the climatological distance d between the
-target and the training data, which can be computed *before* any simulation is run.
+target and the training data, which can be computed *before* any simulation is run. Within two
+units of distance the model improves on the interpolated input in most cases. Predicting a
+correction to the interpolated input, instead of the field itself, lowers the growth of error
+with distance from 3.2 to 0.4 K per unit.
 4. **How is a model adapted to a new region?** By fine-tuning the decoder on a small sample of the
-new region's own simulation, chosen to cover its climate.
+new region's own simulation. A few weeks bring the error on days withheld from fine-tuning
+18 to 38% below the interpolated input in two new regions.
 
-CASPER itself is a deterministic U-Net with attention and a multi-component loss. It is the fixed
-instrument for these experiments; the paper makes no claim that it outperforms generative
-downscalers.
+CASPER itself is a deterministic U-Net with attention and a multi-component loss. It predicts a
+correction to the interpolated coarse input (`model.residual_skip`). It is the fixed instrument for
+these experiments. Trained on the same eight months, it matches a diffusion baseline in 2 m
+temperature at half its training time, and the diffusion baseline is closer to the target spectrum
+of near-surface temperature.
 
 The code is meant for students and researchers who want to reproduce the paper, or to study or
 apply kilometer-scale downscaling in a new region. Its limitations are listed in
@@ -135,7 +143,7 @@ See [`experiments/README.md`](experiments/README.md) for the scripts behind each
 cd experiments/data\_budget
 python similarity\_features.py --processed <processed\_root>      # climate features -> features.csv
 python validate\_heldout.py   --source <processed\_root>          # held-out scores  -> heldout\_validation.csv
-python fit\_error\_distance.py          # RMSE = 0.83 + 2.95 d, R² 0.90, LOMO R² 0.89, slope 95% CI
+python fit\_error\_distance.py          # straight line and plateau fits, leave-one-month-out R², slope interval
 python fig\_budget\_vs\_distance.py      # Figure 2
 python fig\_error\_distance.py          # Figure 3
 ```
@@ -187,6 +195,9 @@ python experiments/data\_budget/make\_experiment.py --source <processed\_root> \
 python train.py --config experiments/data\_budget/runs/b2\_warm/config.yaml
 ```
 
+`--own_statistics` standardizes a run with the statistics of its own months, `--absolute` trains the
+network to predict the field itself, without the structural prior, and `--seed` sets the training seed.
+
 ## Evaluation
 
 ```bash
@@ -222,8 +233,8 @@ NARR is available from the NCAR Research Data Archive (ds608.0). Station observa
 Environment and Climate Change Canada historical climate archive (MSC GeoMet API).
 
 The WRF targets, model inputs, trained eight-month model, and the transfer windows with their fine-tuned
-models are archived on Zenodo, DOI [10.5281/zenodo.23392026](https://doi.org/10.5281/zenodo.23392026). The record becomes public when
-the journal revision is submitted. See [`docs/input\_output.md`](docs/input_output.md).
+models are archived on Zenodo, DOI [10.5281/zenodo.23392025](https://doi.org/10.5281/zenodo.23392025). Version 2 of the record holds the
+model and the tables of the revised paper. See [`docs/input\_output.md`](docs/input_output.md).
 
 ## Citation
 

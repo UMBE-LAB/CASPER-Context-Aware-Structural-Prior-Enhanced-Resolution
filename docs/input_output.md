@@ -20,7 +20,9 @@ Paths are set in `config.yaml` under `data.paths`.
 <processed_root>/
 ├── inference_info/
 │   ├── normalization_params.json      statistics of the training split
-│   └── variable_config.json           variables, levels and bounds
+│   ├── variable_config.json           variables, levels and bounds
+│   ├── level_pressure.npz             pressure of the output levels (humidity.py)
+│   └── rh_statistics.json             mean and standard deviation of the derived relative humidity
 ├── training_preprocessed/sample_YYYYMMDD_HHMMSS.npz
 ├── test_typical_preprocessed/...
 └── test_extreme_preprocessed/...
@@ -41,6 +43,15 @@ Each `sample_*.npz` holds normalized fields, stored as `float64` in the full dat
 Physical value: `x_raw = x * std + mean`, with `normalization_params[section][variable]`, where `section`
 is `input` or `output`.
 
+**Relative humidity.** The humidity variable written by `preprocess.py` is referred to the saturation vapour
+pressure at potential temperature. With `data.rh_at_air_temperature: true` (the published configuration) the
+target seen by training and evaluation is the relative humidity with respect to saturation at air temperature,
+derived when a sample is loaded (`humidity.py`) and standardized with `rh_statistics.json`. The derivation needs
+the pressure of the ten output levels, which `level_pressure.npz` gives from the hybrid coordinate of WRF
+(`c3h`, `c4h`, `p_top`) and a map of the ratio between the simulated and the input surface pressure (`ratio`).
+The two files of the Montréal–Ottawa domain are in the data archive. The humidity predicted by a model trained
+on the processed variable is converted with `humidity.relative_humidity`.
+
 ## Output files
 
 | File | Written by | Content |
@@ -58,7 +69,7 @@ is `input` or `output`.
 |---|---|---|
 | NARR | [NCAR RDA ds608.0](https://rda.ucar.edu/datasets/ds608.0/) | Public; see the archive's terms |
 | Station observations | Environment and Climate Change Canada, MSC GeoMet API | Public; fetched by `experiments/validation/eccc_obs.py` |
-| WRF targets, model inputs, trained 8-month model, transfer windows and fine-tuned models | Zenodo, DOI [10.5281/zenodo.23392026](https://doi.org/10.5281/zenodo.23392026) | CC BY 4.0. Reserved draft; becomes public when the journal revision is submitted |
+| WRF targets, model inputs, trained 8-month model, transfer windows and fine-tuned models | Zenodo, DOI [10.5281/zenodo.23392025](https://doi.org/10.5281/zenodo.23392025) | CC BY 4.0. Version 2 holds the model, the fine-tuned models and the tables of the revised paper |
 
 The archive stores 16-bit CF-NetCDF, one file per month: inputs as `CASPER_NARRin1km_*.nc` and targets as
 `CASPER_WRF1km_*.nc`, with variable names as above. Its README explains how to assemble the fields into model inputs.

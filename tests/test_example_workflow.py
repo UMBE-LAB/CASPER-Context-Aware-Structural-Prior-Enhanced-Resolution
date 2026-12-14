@@ -50,6 +50,7 @@ def network_summary(config, example_dir):
 def test_network_output_matches_the_stored_reference(tiny_config, example_dir):
     """Regression check for architecture and initialization: same seed, same input, same output statistics."""
     reference = json.loads(REFERENCE.read_text())
+    tiny_config["model"]["residual_skip"] = False      # the reference is the output of the network without the prior
     for key, value in network_summary(tiny_config, example_dir).items():
         assert value == pytest.approx(reference[key], abs=1e-3), key
 

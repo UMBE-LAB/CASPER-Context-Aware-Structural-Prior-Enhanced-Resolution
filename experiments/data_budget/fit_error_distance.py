@@ -2,18 +2,21 @@
 """
 Fit the error-distance relation from heldout_validation.csv (written by validate_heldout.py).
 
-    held-out-month  T2 RMSE  =  a  +  b * d          (OLS)
+    held-out-month  T2 RMSE  =  a  +  b * d                            (straight line, OLS)
+    held-out-month  T2 RMSE  =  floor  +  slope * max(d - d0, 0)        (plateau, then a linear rise)
 
 where d is the standardized-Euclidean distance from the held-out month's mean (T2, RH) climate to
 the mean of the months the model was trained on, measured in the training cloud's per-axis z-space:
 
         d = || (mean_target - mean_train) / std_train ||          (column d_center_std)
 
-Needs only numpy + pandas. Prints the intercept a, slope b, in-sample R^2, leave-one-MONTH-out
-(LOMO) R^2 (the pairs come from only 8 climate states, so this is the relevant generalization
-test), and a month-block bootstrap 95% CI for the slope.
+Needs only numpy + pandas. Prints, for the straight line, the intercept a, slope b, in-sample R^2,
+leave-one-MONTH-out (LOMO) R^2 (the pairs come from only 8 climate states, so this is the relevant
+generalization test) and a month-block bootstrap interval for the slope; and, for the plateau form,
+the threshold d0, the floor, the slope beyond d0 and the same two R^2 (d0 is chosen again in every fold).
 
-Published values (paper): a = 0.83, b = 2.95, R^2 = 0.90, LOMO R^2 = 0.89, slope 95% CI = 2.50-3.10.
+Published values (paper): straight line a = 2.36, b = 0.36, R^2 = 0.60, LOMO R^2 = 0.49;
+plateau 2.61 K up to d0 = 0.90, then 0.38 K per unit, R^2 = 0.61, LOMO R^2 = 0.49.
 
 Usage:  python fit_error_distance.py [--csv heldout_validation.csv] [--col d_center_std]
 """
@@ -43,6 +46,29 @@ def lomo_r2(d, y, months):
         pred[te] = a + b * d[te]
     ss_tot = np.sum((y - y.mean()) ** 2)
     return 1.0 - np.sum((y - pred) ** 2) / ss_tot
+
+
+def plateau(d, y, thresholds=np.linspace(0, 3, 61)):
+    """Least-squares fit of y = floor + slope * max(d - d0, 0). Returns (d0, floor, slope, in-sample R^2)."""
+    best = None
+    for d0 in thresholds:
+        z = np.maximum(d - d0, 0.0)
+        slope, floor = np.polyfit(z, y, 1)
+        sse = np.sum((y - floor - slope * z) ** 2)
+        if best is None or sse < best[0]:
+            best = (sse, float(d0), float(floor), float(slope))
+    sse, d0, floor, slope = best
+    return d0, floor, slope, 1.0 - sse / np.sum((y - y.mean()) ** 2)
+
+
+def lomo_r2_plateau(d, y, months):
+    """Leave-one-MONTH-out R^2 of the plateau form; the threshold is chosen again in every fold."""
+    pred = np.empty_like(y, dtype=float)
+    for mo in np.unique(months):
+        te = months == mo
+        d0, floor, slope, _ = plateau(d[~te], y[~te])
+        pred[te] = floor + slope * np.maximum(d[te] - d0, 0.0)
+    return 1.0 - np.sum((y - pred) ** 2) / np.sum((y - y.mean()) ** 2)
 
 
 def month_block_bootstrap_slope_ci(d, y, months, n_boot=10000, seed=0, alpha=0.05):
@@ -97,8 +123,12 @@ def main():
     print(f"  LOMO R^2         = {loo:.4f}   (leave-one-month-out)")
     print(f"  slope 95% CI     = {lo:.4f} - {hi:.4f}   "
           f"(month-block bootstrap, n_boot={args.n_boot}, seed={args.seed}; median {med:.4f})")
+    d0, floor, slope, r2p = plateau(d, y)
+    print(f"  plateau          = {floor:.2f} K up to d0 = {d0:.2f}, then +{slope:.2f} K per unit")
+    print(f"  in-sample R^2    = {r2p:.4f}")
+    print(f"  LOMO R^2         = {lomo_r2_plateau(d, y, months):.4f}   (threshold chosen again in every fold)")
     print("-" * 66)
-    print("  published:  a=0.83  b=2.95  R^2=0.90  LOMO=0.89  CI 2.50-3.10")
+    print("  published:  a=2.36  b=0.36  R^2=0.60  LOMO=0.49 | plateau 2.61 K to d0=0.90, then +0.38, R^2=0.61, LOMO=0.49")
 
 
 if __name__ == "__main__":

@@ -42,8 +42,34 @@ def test_loss_backpropagates_to_every_parameter(tiny_config):
     assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters() if p.requires_grad)
 
 
-def test_paper_configuration_has_the_published_parameter_count(paper_config):
+def test_paper_configuration_has_the_published_parameter_count(paper_config, example_dir):
     """Built without allocating memory. A change here means config.yaml or the architecture no longer matches the paper."""
+    config = copy.deepcopy(paper_config)
+    config["data"]["paths"]["processed"] = str(example_dir / "input")      # statistics of the structural prior
     with torch.device("meta"):
-        model = WRFUNet(copy.deepcopy(paper_config))
+        model = WRFUNet(config)
     assert sum(p.numel() for p in model.parameters()) == PAPER_PARAMETERS
+
+
+def test_output_equals_the_structural_prior_before_training(tiny_config, example_dir):
+    """The output projection starts at zero, so an untrained model returns the prior computed from its input."""
+    import json
+    import numpy as np
+    model = WRFUNet(tiny_config).eval()
+    with np.load(sorted((example_dir / "input/test_typical_preprocessed").glob("sample_*.npz"))[0]) as sample:
+        x = torch.from_numpy(sample["input"].astype(np.float32))[None]
+    with torch.no_grad():
+        output = model(x)
+    assert torch.allclose(output, model._residual_prior(x), atol=1e-6)
+    norm = json.loads((example_dir / "input/inference_info/normalization_params.json").read_text())["normalization_params"]
+    surface_temperature = x[0, 20] * norm["input"]["T"]["std"] + norm["input"]["T"]["mean"]
+    t2 = output[0, 40] * norm["output"]["T2"]["std"] + norm["output"]["T2"]["mean"]
+    assert torch.allclose(t2, surface_temperature, atol=1e-3)
+
+
+def test_without_the_prior_the_network_predicts_the_field_itself(tiny_config):
+    tiny_config["model"]["residual_skip"] = False
+    model = WRFUNet(tiny_config).eval()
+    assert not model.residual_skip
+    with torch.no_grad():
+        assert model(torch.zeros(1, INPUT_CHANNELS, 64, 64)).shape == (1, OUTPUT_CHANNELS, 64, 64)

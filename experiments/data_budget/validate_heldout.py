@@ -27,6 +27,8 @@ import torch
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO))
+import humidity  # noqa: E402
 ALL_MONTHS = ["198101", "198405", "199901", "199909", "200207", "200505", "200807", "201609"]
 T2_CH = 40                                                      # output channel: 2 m air temperature
 
@@ -45,15 +47,21 @@ def load_model(run, device):
     from model import create_adaptive_model
     # load to CPU first: the checkpoint also holds optimizer/scheduler state
     ck = torch.load(str(run / "checkpoints" / "best_model.pt"), map_location="cpu", weights_only=False)
-    net = create_adaptive_model(ck["config"], None)
+    config = ck["config"]
+    net = create_adaptive_model(config, None)
     net.load_state_dict(ck["model_state_dict"], strict=False)
     ep = int(ck.get("epoch", -1)) + 1
     del ck
-    return net.to(device).eval(), ep
+    net = net.to(device).eval()
+    if config["data"].get("norm_override"):          # trained with its own statistics: score it in the shared standardization
+        from own_statistics import Rescaled
+        net = Rescaled(net, json.load(open(config["data"]["norm_override"])), device)
+    return net, ep, bool(config["data"].get("rh_at_air_temperature", False))
 
 
-def eval_month(net, device, src_tp, month, stat, stride, batch=4):
-    """Score one held-out month. Returns (n, rmse_T2_K, mae_T2_K, bias_T2_K, rmse_all_norm)."""
+def eval_month(net, device, src_tp, month, stat, stride, batch=4, rh_constants=None):
+    """Score one held-out month. Returns (n, rmse_T2_K, mae_T2_K, bias_T2_K, rmse_all_norm).
+    With rh_constants, the humidity target is the relative humidity at air temperature (humidity.py)."""
     files = sorted(glob.glob(str(src_tp / f"sample_{month}*.npz")))[::stride]
     mean, std = stat["mean"], stat["std"]
     se_t2 = ae_t2 = bias_t2 = 0.0; n_px = 0
@@ -79,6 +87,8 @@ def eval_month(net, device, src_tp, month, stat, stride, batch=4):
             inp, out = z["input"], z["output"]
         except Exception:
             continue                                            # unreadable / truncated sample
+        if rh_constants is not None:
+            out = humidity.derive_target(rh_constants, inp, out)
         xb.append(inp); yb.append(out)
         if len(xb) == batch:
             flush(xb, yb); xb, yb = [], []
@@ -128,11 +138,13 @@ def main():
         tm = train_months(run); held = [m for m in ALL_MONTHS if m not in tm]
         if not held:
             print(f"{mdl}: trained on all months, no held-out month", flush=True); continue
-        net, ep = load_model(run, device)
+        net, ep, derived_rh = load_model(run, device)
+        rh_constants = humidity.load(src / "inference_info") if derived_rh else None
         ntr = n_train_samples(run)
         print(f"\n=== {mdl} | train {tm} ({ntr} samples, epoch {ep}) | held-out {held} ===", flush=True)
         for em in held:
-            n, rmse, mae, bias, rall = eval_month(net, device, src / "training_preprocessed", em, stat, args.stride)
+            n, rmse, mae, bias, rall = eval_month(net, device, src / "training_preprocessed", em, stat, args.stride,
+                                                  rh_constants=rh_constants)
             m = SM.all_metrics(tm, em)
             fh.write(f"{mdl},{len(tm)},{'|'.join(tm)},{ntr},{ep},{em},{n},"
                      f"{rmse:.4f},{mae:.4f},{bias:.4f},{rall:.5f},{m['center']:.4f},{m['edge_mean']:.4f}\n")

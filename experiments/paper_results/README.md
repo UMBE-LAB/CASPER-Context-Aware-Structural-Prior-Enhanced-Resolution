@@ -1,7 +1,7 @@
 # Drivers for Table 2 and Figures 4–7
 
-These are the scripts that produced the submitted results, with personal paths replaced by a configurable
-project root. They are records of what was run: they read checkpoints, data and caches from an expected layout, and
+These are the scripts that produced the results of the first submission (tag `v1.0.0-arxiv`; figure and table numbers
+are those of that version), with personal paths replaced by a configurable project root. They are records of what was run: they read checkpoints, data and caches from an expected layout, and
 need the data archive and a GPU unless stated. For new work, prefer `evaluate_multiple.py` and `experiments/`.
 
 Set the project root before running:

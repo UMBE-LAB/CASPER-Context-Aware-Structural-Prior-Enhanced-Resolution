@@ -58,6 +58,10 @@ def main():
     info_dir.mkdir()
     shutil.copy(source_root / "inference_info" / "variable_config.json", info_dir)
     shutil.copy(source_root / "inference_info" / "normalization_params.json", info_dir)
+    shutil.copy(source_root / "inference_info" / "rh_statistics.json", info_dir)
+    with np.load(source_root / "inference_info" / "level_pressure.npz") as constants:      # humidity.py: crop the pressure-ratio map
+        np.savez_compressed(info_dir / "level_pressure.npz", c3h=constants["c3h"], c4h=constants["c4h"], p_top=constants["p_top"],
+                            ratio=constants["ratio"][args.y0:args.y0 + args.size, args.x0:args.x0 + args.size])
     (output_root / "CROP.json").write_text(json.dumps(
         {"source": "Montreal d03, 1 km; crop of the 363 x 390 grid", "y0": args.y0, "x0": args.x0, "size": args.size}, indent=2) + "\n")
 

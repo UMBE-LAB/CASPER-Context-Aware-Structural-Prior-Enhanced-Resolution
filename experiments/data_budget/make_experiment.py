@@ -3,7 +3,9 @@ Build a data-budget experiment: a `processed`-style dir whose training_preproces
 symlinks to ONLY the chosen months' samples (drawn from the full eight-month preprocessed set),
 plus a config.yaml pointing CASPER train.py at it. All experiments share the all-season
 normalization of the source set, so differences reflect the training-data budget/composition,
-not normalization.
+not normalization. With --own_statistics the configuration is standardized with the statistics of
+its own months instead (own_statistics.py), and --absolute trains the network to predict the field
+itself, without the structural prior.
 
 Usage:
   python make_experiment.py --source /data/processed_data_sw --name b1_su --months 200207
@@ -28,6 +30,10 @@ def main():
     ap.add_argument("--epochs", type=int, default=100)
     ap.add_argument("--ram_gb", type=int, default=60, help="dataset cache cap per model")
     ap.add_argument("--patience", type=int, default=15)
+    ap.add_argument("--own_statistics", action="store_true",
+                    help="standardize with the mean and standard deviation of the chosen months")
+    ap.add_argument("--absolute", action="store_true", help="predict the field itself (no structural prior)")
+    ap.add_argument("--seed", type=int, default=None, help="random seed of the training")
     args = ap.parse_args()
 
     src = Path(args.source).resolve()
@@ -57,6 +63,18 @@ def main():
     cfg["training"]["checkpoint"]["save_every"] = 200                    # keep only best + latest
     cfg["training"]["validation"]["patience"] = args.patience
     cfg["data"].setdefault("buffer", {})["max_ram_usage_gb"] = args.ram_gb
+    if args.absolute:
+        cfg["model"]["residual_skip"] = False
+    if args.seed is not None:
+        cfg["training"]["seed"] = args.seed
+    if args.own_statistics:
+        import json
+        from own_statistics import affine_maps
+        maps = affine_maps(sorted(tp.glob("sample_*.npz")), src / "inference_info",
+                           rh_at_air_temperature=cfg["data"].get("rh_at_air_temperature", False))
+        with open(exp / "norm_override.json", "w") as fh:
+            json.dump(maps, fh, indent=1)
+        cfg["data"]["norm_override"] = str(exp / "norm_override.json")
     with open(exp / "config.yaml", "w") as fh:
         yaml.safe_dump(cfg, fh, sort_keys=False)
 

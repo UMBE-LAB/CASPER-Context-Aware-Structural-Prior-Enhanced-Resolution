@@ -69,7 +69,7 @@ on the processed variable is converted with `humidity.relative_humidity`.
 |---|---|---|
 | NARR | [NCAR RDA ds608.0](https://rda.ucar.edu/datasets/ds608.0/) | Public; see the archive's terms |
 | Station observations | Environment and Climate Change Canada, MSC GeoMet API | Public; fetched by `experiments/validation/eccc_obs.py` |
-| WRF targets, model inputs, trained 8-month model, transfer windows and fine-tuned models | Zenodo, DOI [10.5281/zenodo.23392025](https://doi.org/10.5281/zenodo.23392025) | CC BY 4.0. Version 2 holds the model, the fine-tuned models and the tables of the revised paper |
+| WRF targets, model inputs, trained 8-month model, transfer windows and fine-tuned models | Zenodo, DOI [10.5281/zenodo.23392026](https://doi.org/10.5281/zenodo.23392026) | CC BY 4.0. The model, the fine-tuned models and the tables are those of the revised manuscript |
 
 The archive stores 16-bit CF-NetCDF, one file per month: inputs as `CASPER_NARRin1km_*.nc` and targets as
 `CASPER_WRF1km_*.nc`, with variable names as above. Its README explains how to assemble the fields into model inputs.

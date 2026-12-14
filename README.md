@@ -1,7 +1,7 @@
 # CASPER: Context-Aware Structural Prior Enhanced Resolution
 
-[!\[arXiv](https://img.shields.io/badge/arXiv-2609.40140-b31b1b.svg)](https://arxiv.org/abs/2609.40140)
-[!\[tests](https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution/actions/workflows/tests.yml/badge.svg)](https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution/actions/workflows/tests.yml)
+[![arXiv](https://img.shields.io/badge/arXiv-2609.40140-b31b1b.svg)](https://arxiv.org/abs/2609.40140)
+[![tests](https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution/actions/workflows/tests.yml/badge.svg)](https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution/actions/workflows/tests.yml)
 
 **Status: research prototype.** This is the code of one paper. It is used for research and is not yet a
 general-purpose tool. Bugs may be fixed, and major new features are not planned.
@@ -15,8 +15,8 @@ the paper uses to ask four practical questions:
 
 1. **How much simulation is needed?** For targets across the year, held-out error depends on how
 far the target climate lies from the training climate, not on how many months were simulated.
-Across 112 (model, held-out month) pairs, the 2 m temperature RMSE stays near **2.6 K up to a
-climatological distance d of 0.9 and rises by 0.4 K per unit beyond** (straight-line fit
+Across 112 (model, held-out month) pairs, the 2 m temperature RMSE stays near 2.6 K up to a
+climatological distance d of 0.9 and rises by 0.4 K per unit beyond (straight-line fit
 2.36 + 0.36 d, R² = 0.60; leave-one-month-out R² = 0.49). On extreme and typical summer weeks,
 four months, half of the simulation, match all eight with the right choice of months.
 2. **Which data should be simulated?** Months chosen to span the target climate, instead of
@@ -69,9 +69,9 @@ can be adapted with a short local simulation.
 
 |||
 |-|-|
-|Input|NARR reanalysis, 32 km: U, V, T, RH, P on 10 pressure levels + PSFC, plus static terrain height (HGT\_M) and land use (LU\_INDEX), 53 channels|
+|Input|NARR reanalysis, 32 km: U, V, T, RH, P on 10 pressure levels + PSFC, plus static terrain height (HGT_M) and land use (LU_INDEX), 53 channels|
 |Target|WRF simulation, 1 km, Montréal d03 domain (363 × 390): T, U, V, RH on 10 levels (970–105 hPa) + T2, TSK, 42 channels|
-|Model|U-Net, base 256 channels, multipliers \[1,2,3,4,5,6], attention at encoder levels \[2,3,4,5], \~626 M parameters|
+|Model|U-Net, base 256 channels, multipliers [1,2,3,4,5,6], attention at encoder levels [2,3,4,5], ~626 M parameters|
 |Loss|L1 (0.5) + Sobel gradient (2.0) + multiscale structure (0.5) + patch (0.1) + multivariate bias correction, MBC (0.1)|
 
 ### The eight training months
@@ -101,7 +101,7 @@ gives the RMSE and bias against WRF. The domain covers 363 × 390 km around Mont
 ```bash
 git clone https://github.com/UMBE-LAB/CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution
 cd CASPER-Context-Aware-Structural-Prior-Enhanced-Resolution
-python3.12 -m venv .venv \&\& source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121   # or .../whl/cpu
 pip install -r requirements-dev.txt
 ```
@@ -113,7 +113,7 @@ and about 64 GB of RAM for preprocessing. See [`docs/installation.md`](docs/inst
 
 ```bash
 python -m pytest -q                       # tests, about 40 seconds
-bash examples/quickstart/run\_example.sh   # train, score and plot a small model, about 2 minutes on a CPU
+bash examples/quickstart/run_example.sh   # train, score and plot a small model, about 2 minutes on a CPU
 ```
 
 See [`examples/quickstart/README.md`](examples/quickstart/README.md) for the expected output.
@@ -121,15 +121,15 @@ See [`examples/quickstart/README.md`](examples/quickstart/README.md) for the exp
 ## Repository layout
 
 ```
-model.py, train.py, data\_loader.py   CASPER model, training loop, cached data loading
-preprocess.py, adaptive\_spatial.py   met\_em/wrfout -> normalized .npz samples; grid-size handling
+model.py, train.py, data_loader.py   CASPER model, training loop, cached data loading
+preprocess.py, adaptive_spatial.py   met_em/wrfout -> normalized .npz samples; grid-size handling
 config.yaml                          configuration used for every model in the paper
-evaluate\_multiple.py                 multi-model evaluation: metrics, maps, spectra, distributions
+evaluate_multiple.py                 multi-model evaluation: metrics, maps, spectra, distributions
 experiments/
-  data\_budget/   training-budget experiments and the error-distance relation   (questions 1-3)
+  data_budget/   training-budget experiments and the error-distance relation   (questions 1-3)
   transfer/      regional adaptation: decoder fine-tuning, guided sample selection (question 4)
   validation/    inference on new domains/events and validation against weather stations
-  paper\_results/ baselines and the drivers for Table 2 and Figures 4-7
+  paper_results/ baselines and the drivers for Table 2 and Figures 4-7
 examples/quickstart/                 small example that runs on a CPU
 tests/                               automatic tests
 docs/                                documentation
@@ -140,24 +140,24 @@ See [`experiments/README.md`](experiments/README.md) for the scripts behind each
 ## Reproducing the error-distance relation
 
 ```bash
-cd experiments/data\_budget
-python similarity\_features.py --processed <processed\_root>      # climate features -> features.csv
-python validate\_heldout.py   --source <processed\_root>          # held-out scores  -> heldout\_validation.csv
-python fit\_error\_distance.py          # straight line and plateau fits, leave-one-month-out R², slope interval
-python fig\_budget\_vs\_distance.py      # Figure 2
-python fig\_error\_distance.py          # Figure 3
+cd experiments/data_budget
+python similarity_features.py --processed <processed_root>      # climate features -> features.csv
+python validate_heldout.py   --source <processed_root>          # held-out scores  -> heldout_validation.csv
+python fit_error_distance.py          # straight line and plateau fits, leave-one-month-out R², slope interval
+python fig_budget_vs_distance.py      # Figure 2
+python fig_error_distance.py          # Figure 3
 ```
 
-`validate\_heldout.py` scores the data-budget models trained as described under [Training](#training).
+`validate_heldout.py` scores the data-budget models trained as described under [Training](#training).
 
 ## Data preparation
 
 ```
 data/raw/
-├── geo\_em/geo\_em.d03.nc               static fields (terrain, land use)
-├── met\_em\_training/met\_em.d03.\*       3-hourly NARR forcing on the 1 km grid (WPS metgrid output)
-├── wrf\_output\_training/wrfout\_d03\_\*   hourly WRF output (training target)
-└── met\_em\_test\_\*/, wrf\_output\_test\_\*/ test splits
+├── geo_em/geo_em.d03.nc               static fields (terrain, land use)
+├── met_em_training/met_em.d03.*       3-hourly NARR forcing on the 1 km grid (WPS metgrid output)
+├── wrf_output_training/wrfout_d03_*   hourly WRF output (training target)
+└── met_em_test_*/, wrf_output_test_*/ test splits
 ```
 
 ```bash
@@ -166,33 +166,33 @@ python preprocess.py --config config.yaml --workers 12
 
 Preprocessing interpolates the 3-hourly forcing to hourly, interpolates vertically to 10 levels,
 normalizes with statistics computed on the training split, and writes one compressed `.npz` per
-hour. The statistics are saved to `<processed>/inference\_info/normalization\_params.json`.
+hour. The statistics are saved to `<processed>/inference_info/normalization_params.json`.
 
-> \*\*Normalization rule.\*\* Each preprocessed dataset carries its own `normalization\_params.json`.
+> **Normalization rule.** Each preprocessed dataset carries its own `normalization_params.json`.
 > A checkpoint must be fed inputs normalized with, and its outputs denormalized with, the
-> statistics of the dataset it was \*\*trained\*\* on. Applying a model to data preprocessed with
-> other statistics needs \[`experiments/transfer/norm\_bridge.py`](experiments/transfer/norm\_bridge.py).
+> statistics of the dataset it was **trained** on. Applying a model to data preprocessed with
+> other statistics needs [`experiments/transfer/norm_bridge.py`](experiments/transfer/norm_bridge.py).
 > A mismatch typically shows up as a several-kelvin temperature offset.
 
-For inference without a WRF target (new events, new regions), set `preprocessing.inference\_mode: true`.
+For inference without a WRF target (new events, new regions), set `preprocessing.inference_mode: true`.
 
 ## Training
 
 ```bash
 python train.py --config config.yaml
-python train.py --config config.yaml --checkpoint checkpoints/latest\_checkpoint.pt   # resume
+python train.py --config config.yaml --checkpoint checkpoints/latest_checkpoint.pt   # resume
 ```
 
-Checkpoints go to `training.checkpoint.path` (`best\_model.pt` + periodic saves), and per-epoch
-losses go to `history.csv` in the same directory. Set `CASPER\_MAX\_CACHE\_GB` to cap the in-RAM
+Checkpoints go to `training.checkpoint.path` (`best_model.pt` + periodic saves), and per-epoch
+losses go to `history.csv` in the same directory. Set `CASPER_MAX_CACHE_GB` to cap the in-RAM
 sample cache when running several trainings on one machine.
 
 To train on a subset of the months (the data-budget experiments):
 
 ```bash
-python experiments/data\_budget/make\_experiment.py --source <processed\_root> \\
-    --name b2\_warm --months 200207 200807
-python train.py --config experiments/data\_budget/runs/b2\_warm/config.yaml
+python experiments/data_budget/make_experiment.py --source <processed_root> \
+    --name b2_warm --months 200207 200807
+python train.py --config experiments/data_budget/runs/b2_warm/config.yaml
 ```
 
 `--own_statistics` standardizes a run with the statistics of its own months, `--absolute` trains the
@@ -201,31 +201,31 @@ network to predict the field itself, without the structural prior, and `--seed` 
 ## Evaluation
 
 ```bash
-python evaluate\_multiple.py \\
-    --unet\_models checkpoints/best\_model.pt \\
-    --rf\_models rf.pkl \\
-    --data\_path <processed\_root> \\
-    --splits test\_typical test\_extreme \\
-    --output\_dir results/
+python evaluate_multiple.py \
+    --unet_models checkpoints/best_model.pt \
+    --rf_models rf.pkl \
+    --data_path <processed_root> \
+    --splits test_typical test_extreme \
+    --output_dir results/
 ```
 
-`--unet\_models` takes several checkpoints for side-by-side comparison, and `--intr` adds an
+`--unet_models` takes several checkpoints for side-by-side comparison, and `--intr` adds an
 interpolation baseline. The evaluator writes metrics (RMSE, MAE, bias, R², KS), spatial maps, power
 spectra, distributions, gradient and vertical-profile figures. All models must share the
-normalization of `--data\_path` (see the rule above). CorrDiff comparison (`--corrdiff\_reg`,
-`--corrdiff\_diff`) additionally needs a CorrDiff checkpoint and its dataset module and is optional.
+normalization of `--data_path` (see the rule above). CorrDiff comparison (`--corrdiff_reg`,
+`--corrdiff_diff`) additionally needs a CorrDiff checkpoint and its dataset module and is optional.
 
 ## Applying CASPER to a new region or event
 
 1. Download NARR for the period and run WPS (`ungrib.exe` + `metgrid.exe`) with the region's 1 km
-`geo\_em` file. No WRF run is needed for inference.
-2. Preprocess with `inference\_mode: true`.
+`geo_em` file. No WRF run is needed for inference.
+2. Preprocess with `inference_mode: true`.
 3. Run the model and export surface fields:
-`python experiments/validation/infer\_casper.py --checkpoint ... --norm\_json ... --samples\_dir ... --geo\_em ... --out run.nc`
+`python experiments/validation/infer_casper.py --checkpoint ... --norm_json ... --samples_dir ... --geo_em ... --out run.nc`
 4. Validate against Environment and Climate Change Canada stations:
-`python experiments/validation/validate\_stations.py --casper run.nc --start ... --end ... --cities vancouver --out\_prefix out/van`
+`python experiments/validation/validate_stations.py --casper run.nc --start ... --end ... --cities vancouver --out_prefix out/van`
 5. Optionally adapt with a small sample of the region's own WRF simulation:
-`experiments/transfer/guided\_select.py` → `experiments/transfer/finetune\_transfer.py --select\_list ...`
+`experiments/transfer/guided_select.py` → `experiments/transfer/finetune_transfer.py --select_list ...`
 
 ## Data and weights
 
@@ -233,8 +233,7 @@ NARR is available from the NCAR Research Data Archive (ds608.0). Station observa
 Environment and Climate Change Canada historical climate archive (MSC GeoMet API).
 
 The WRF targets, model inputs, trained eight-month model, and the transfer windows with their fine-tuned
-models are archived on Zenodo, DOI [10.5281/zenodo.23392025](https://doi.org/10.5281/zenodo.23392025). Version 2 of the record holds the
-model and the tables of the revised paper. See [`docs/input\_output.md`](docs/input_output.md).
+models are archived on Zenodo, DOI [10.5281/zenodo.23392026](https://doi.org/10.5281/zenodo.23392026). See [`docs/input_output.md`](docs/input_output.md).
 
 ## Citation
 

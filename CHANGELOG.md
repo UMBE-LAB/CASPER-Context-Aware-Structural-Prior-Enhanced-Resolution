@@ -18,8 +18,8 @@ The code of the revised manuscript.
 ### Changed
 - `config.yaml` and the quick-start use the structural prior and the relative humidity at air temperature. The
   quick-start reference output was regenerated.
-- README and documentation give the results of the revised manuscript. The data archive is cited by the DOI of all
-  its versions; version 2 holds the model and the tables of the revised manuscript.
+- README and documentation give the results of the revised manuscript. The data archive holds the model and the
+  tables of the revised manuscript.
 
 ## Unreleased (before v1.1.0)
 

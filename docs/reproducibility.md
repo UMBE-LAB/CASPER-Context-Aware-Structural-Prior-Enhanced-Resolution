@@ -17,13 +17,12 @@ distinguish it from `v1.0.0-arxiv`, all set in `config.yaml`:
 
 All 24 data-budget configurations and their repeated trainings use the first two; the five contrast models that
 predict the field itself are trained with `make_experiment.py --absolute`, and the configurations with their own
-statistics with `--own_statistics`. Version 2 of the data archive holds the eight-month model of the revised
-manuscript, its three fine-tuned versions, `level_pressure.npz`, `rh_statistics.json` and the table of the 112
-held-out pairs.
+statistics with `--own_statistics`. The data archive holds the eight-month model of the revised manuscript, its
+three fine-tuned versions, `level_pressure.npz`, `rh_statistics.json` and the table of the 112 held-out pairs.
 
 | Result of the revised manuscript | Data | Script |
 |---|---|---|
-| Error–distance relation (Figures 2 and 3, Supplementary Table S3) | `heldout_validation.csv` (archive, version 2) | `experiments/data_budget/fit_error_distance.py` |
+| Error–distance relation (Figures 2 and 3, Supplementary Table S3) | `heldout_validation.csv` (archive) | `experiments/data_budget/fit_error_distance.py` |
 | Held-out scores of a trained configuration | Preprocessed months, checkpoint | `experiments/data_budget/validate_heldout.py` |
 | Training of any configuration | Preprocessed months | `experiments/data_budget/make_experiment.py`, `train.py` |
 | Scores on the test weeks, maps, spectra and distributions | Test weeks, checkpoint | `evaluate_multiple.py` |
@@ -39,9 +38,8 @@ were compared line by line with the working copy that trained the models. The on
 a log message, the per-epoch `history.csv` and the optional cache limit, none of which affect results.
 The drivers in `experiments/paper_results/` were added afterwards.
 
-The checkpoints and tables of version 1 of the data archive and the numbers of the first submission come from
-`v1.0.0-arxiv`. To repeat the training behind a result of the first submission, use that tag. The archived targets
-and inputs are the same in both versions of the archive.
+The numbers of the first submission come from `v1.0.0-arxiv`. To repeat the training behind a result of the first
+submission, use that tag. The archived targets and inputs are the same for both versions of the manuscript.
 
 | Result | Code version | Data | Script | Notes |
 |---|---|---|---|---|
@@ -56,7 +54,7 @@ and inputs are the same in both versions of the archive.
 | Figure 7a–c | v1.0.0-arxiv | Transfer windows (archive) | `experiments/paper_results/fig7_transfer.py`, `experiments/transfer/finetune_transfer.py` | |
 | Figure 7d | v1.0.0-arxiv | Transfer windows (archive) | `experiments/paper_results/fig7d_budget_ladder.py`, `experiments/transfer/guided_select.py` | |
 
-"Archive" means the Zenodo record [10.5281/zenodo.23392025](https://doi.org/10.5281/zenodo.23392025), described
+"Archive" means the Zenodo record [10.5281/zenodo.23392026](https://doi.org/10.5281/zenodo.23392026), described
 in [input_output.md](input_output.md). The archive holds the eight-month model. The 23 data-budget models
 are retrained as described under Training in the README; their configurations differ only in the months used.
 

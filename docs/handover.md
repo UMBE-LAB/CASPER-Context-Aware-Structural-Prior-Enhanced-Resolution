@@ -18,7 +18,7 @@ For the next maintainer. Read this with [limitations.md](limitations.md) and
 | Code steward and backup maintainer | Yirui Xiang |
 | Code | This repository, in the UMBE-LAB organization |
 | Tagged release for the paper | `v1.0.0-arxiv` |
-| WRF targets, model inputs, eight-month model, transfer windows, fine-tuned models | Zenodo, DOI 10.5281/zenodo.23392025 (version 2 for the revised paper) |
+| WRF targets, model inputs, eight-month model, transfer windows, fine-tuned models | Zenodo, DOI 10.5281/zenodo.23392026 |
 | NARR | NCAR RDA ds608.0 |
 | Stations | ECCC, downloaded by `experiments/validation/eccc_obs.py` |
 | The 23 data-budget models, baselines, raw WRF for January 1981 | Lab server; see the completed continuity checklist in the project folder |
